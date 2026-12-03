@@ -78,7 +78,7 @@ jobs:
         run: |
           test -s dist/bluehat-x86_64.iso
           size=$(stat -c '%s' dist/bluehat-x86_64.iso)
-          max=$((400 * 1024 * 1024))
+          max=$((400 * 1000 * 1000))
           echo "ISO size: $((size / 1024 / 1024)) MiB"
           test "$size" -le "$max"
           file dist/bluehat-x86_64.iso
