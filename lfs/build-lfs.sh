@@ -48,7 +48,7 @@ cp "$WORK/kernel-build/.config" "$KERNEL_CONFIG"
 
 if [[ ! -d "$JHALFS_SRC/.git" ]]; then
   rm -rf "$JHALFS_SRC"
-  git clone --depth 1 https://git.linuxfromscratch.org/jhalfs.git "$JHALFS_SRC"
+  git clone --depth 1 https://github.com/automate-lfs/jhalfs.git "$JHALFS_SRC"
 fi
 if [[ ! -x "$JHALFS_VENV/bin/jhalfs" ]]; then
   python3 -m venv "$JHALFS_VENV"
