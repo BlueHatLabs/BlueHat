@@ -8,7 +8,7 @@ export LC_ALL=C
 cd /blfs_root
 make REV=systemd Config.in
 
-wanted=(twm mesa xorg-server fltk openbox xterm xinit dosfstools gtk3 libexif vala imlib2 cairo pango startup-notification cmake libpng libjpeg-turbo freetype fontconfig)
+wanted=(twm mesa xorg-server fltk openbox xterm xinit dosfstools gtk3 libexif vala imlib2 cairo pango startup-notification cmake llvm libpng libjpeg-turbo freetype fontconfig)
 {
   printf '%s\n' 'optDependency=2' 'MAIL_SERVER=sendmail' 'SUDO=n' 'LANGUAGE=en_US.UTF-8' 'WRAP_INSTALL=n' 'DEL_LA_FILES=y' 'STATS=n'
   for package in "${wanted[@]}"; do
