@@ -96,6 +96,8 @@ EOF
 echo "[BlueHat] Building LFS 13.1-systemd with jhalfs"
 export MAKEFLAGS="-j$JOBS"
 export SRC_ARCHIVE="$CACHE"
+export PROGNAME=lfs
+export INITSYS=systemd
 printf 'yes\nyes\n' | "$JHALFS_VENV/bin/jhalfs"
 
 test -x "$LFS/sbin/init"
