@@ -1,12 +1,10 @@
 #!/bin/ash
-export PATH=/bin:/sbin:/usr/bin:/usr/sbin
-export HOME=/root
-export DISPLAY=:0
+export PATH=/bin:/sbin:/usr/bin:/usr/sbin HOME=/root DISPLAY=:0
 mount -t devtmpfs devtmpfs /dev 2>/dev/null || mount -t tmpfs -o mode=0755 devtmpfs /dev
+mkdir -p /dev/pts /dev/shm /run /tmp
 mount -t proc proc /proc
 mount -t sysfs sysfs /sys
 mount -t tmpfs -o mode=0755,nosuid,nodev tmpfs /run
-mkdir -p /dev/pts /dev/shm /run/dbus
 mount -t devpts devpts /dev/pts
 mount -t tmpfs -o mode=1777,nosuid,nodev tmpfs /tmp
 [ -x /sbin/mdev ] && { echo /sbin/mdev > /proc/sys/kernel/hotplug 2>/dev/null; mdev -s; }

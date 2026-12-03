@@ -32,7 +32,7 @@ jobs:
           sudo apt-get install -y --no-install-recommends \
             build-essential bc bison flex libelf-dev libssl-dev libncurses-dev python3-pil \
             cpio xz-utils gzip wget ca-certificates rsync file \
-            e2fsprogs fdisk util-linux grub-common grub-pc-bin xorriso mtools dialog openssl \
+            e2fsprogs fdisk util-linux grub-common grub-pc-bin xorriso mtools openssl \
             qemu-system-x86
 
       - name: Restore source and compiler cache
@@ -43,7 +43,7 @@ jobs:
             .build/kernel-build
             .build/ui
             .build/apk-cache
-          key: bluehat-x86_64-linux-6.12.58-busybox-1.37.0-${{ hashFiles('config/kernel.fragment') }}-${{ github.sha }}
+          key: bluehat-x86_64-linux-6.12.58-alpine-apk-${{ hashFiles('config/kernel.fragment') }}-${{ github.sha }}
           restore-keys: |
             bluehat-x86_64-linux-6.12.58-busybox-1.37.0-${{ hashFiles('config/kernel.fragment') }}-
             bluehat-x86_64-linux-6.12.58-busybox-1.37.0-

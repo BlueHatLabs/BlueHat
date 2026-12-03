@@ -1,4 +1,23 @@
 #!/bin/sh
-export DISPLAY=:0
+export DISPLAY=:0 HOME=/root
+mkdir -p /root/Desktop /root/.config/openbox
+cat > /root/.config/openbox/menu.xml <<'EOF'
+<?xml version="1.0"?>
+<openbox_menu xmlns="http://openbox.org/3.4/menu">
+ <menu id="root-menu" label="BlueHat">
+  <item label="Terminal"><action name="Execute"><command>xterm</command></action></item>
+  <item label="File Manager"><action name="Execute"><command>pcmanfm</command></action></item>
+  <item label="Installer"><action name="Execute"><command>/usr/bin/bluehat-installer</command></action></item>
+  <separator/>
+  <item label="Reboot"><action name="Execute"><command>reboot</command></action></item>
+  <item label="Power Off"><action name="Execute"><command>poweroff</command></action></item>
+  <item label="Exit"><action name="Exit"/></item>
+ </menu>
+</openbox_menu>
+EOF
 tint2 &
-openbox-session
+pcmanfm --desktop &
+xterm -geometry 100x30+40+40 -title "BlueHat Terminal" &
+sleep 2
+/usr/bin/bluehat-installer &
+exec openbox-session

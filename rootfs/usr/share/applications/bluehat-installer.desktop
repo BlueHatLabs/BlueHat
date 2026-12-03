@@ -2,7 +2,7 @@
 Type=Application
 Name=BlueHat Installer
 Comment=Install BlueHat Linux
-Exec=xterm -T "BlueHat Installer" -e /usr/sbin/bluehat-install
-Icon=system-installer
+Exec=/usr/bin/bluehat-installer
+Icon=/usr/share/bluehat/blUE.png
 Terminal=false
 Categories=System;

@@ -70,7 +70,7 @@ chroot "$R" /sbin/apk --initdb --keys-dir /etc/apk/keys --repositories-file /etc
   alpine-base apk-tools bash busybox-openrc \
   xorg-server xf86-video-vesa xf86-input-libinput xinit xauth openbox tint2 pcmanfm xterm dbus \
   mesa-dri-gallium font-dejavu xkeyboard-config \
-  util-linux e2fsprogs grub grub-bios openssl dialog fltk
+  util-linux e2fsprogs grub grub-bios openssl fltk fltk-dev build-base
 cp -an "$R/var/cache/apk/." "$WORK/apk-cache/" 2>/dev/null || true
 mkdir -p "$R"/{dev,proc,sys,run,tmp,root,home,boot/grub,etc/init.d,etc/network,var/log,var/tmp,usr/bin,usr/sbin,opt/bluehat,usr/share/bluehat}
 rsync -a "$ROOT/rootfs/" "$R/"
@@ -170,8 +170,13 @@ chroot "$R" /sbin/apk --version >/dev/null
 for app in Xorg openbox tint2 pcmanfm xterm startx apk; do
   chroot "$R" /bin/sh -c "command -v $app >/dev/null" || { echo "Missing desktop component: $app" >&2; exit 1; }
 done
-install -D -m 0755 "$ROOT/scripts/bluehat-install" "$R/usr/sbin/bluehat-install"
-ln -sfn /usr/sbin/bluehat-install "$R/usr/bin/bluehat-install"
+install -D -m 0644 "$ROOT/src/bluehat-installer.cpp" "$R/tmp/bluehat-installer.cpp"
+echo "[BlueHat] Compiling native graphical installer"
+chroot "$R" /bin/sh -c 'g++ -std=c++17 -O2 -pipe -s /tmp/bluehat-installer.cpp -o /usr/bin/bluehat-installer $(fltk-config --cxxflags --ldflags)'
+rm -f "$R/tmp/bluehat-installer.cpp"
+chroot "$R" /sbin/apk del build-base fltk-dev
+chmod 0755 "$R/usr/bin/bluehat-installer"
+ln -sfn /usr/bin/bluehat-installer "$R/usr/bin/bluehat-install"
 
 echo "[BlueHat] Packing installable root filesystem"
 tar -C "$R" --exclude=./boot/vmlinuz --exclude='./dev/*' --exclude='./proc/*' --exclude='./sys/*' --exclude='./run/*' --exclude='./tmp/*' -czf "$WORK/rootfs.tar.gz" .
