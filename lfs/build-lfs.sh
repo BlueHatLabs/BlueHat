@@ -33,6 +33,8 @@ if [[ ! -d "$KERNEL_SRC" ]]; then tar -C "$WORK" -xf "$CACHE/linux-$KERNEL_VERSI
 make -C "$KERNEL_SRC" O="$WORK/kernel-build" x86_64_defconfig
 "$KERNEL_SRC/scripts/config" --file "$WORK/kernel-build/.config" \
   --enable BLK_DEV_LOOP --enable ISO9660_FS --enable EXT4_FS \
+  --enable USB --enable USB_XHCI_HCD --enable USB_XHCI_PCI \
+  --enable USB_EHCI_HCD --enable USB_EHCI_PCI --enable USB_STORAGE --enable USB_UAS \
   --enable SQUASHFS --enable SQUASHFS_XZ --enable OVERLAY_FS \
   --enable DRM_SIMPLEDRM --enable SYSFB_SIMPLEFB --module DRM_BOCHS \
   --enable SCSI --enable BLK_DEV_SR --enable SCSI_CDROM \
