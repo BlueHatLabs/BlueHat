@@ -55,14 +55,15 @@ mkdir -p "$R/boot"
 install -m 0644 "$KERNEL_BUILD/arch/x86/boot/bzImage" "$R/boot/vmlinuz"
 
 ALPINE_VERSION="${ALPINE_VERSION:-3.22.2}"
+ALPINE_BRANCH="${ALPINE_VERSION%.*}"
 ALPINE_ARCH="x86_64"
 ALPINE_ROOTFS="$WORK/src/alpine-minirootfs-$ALPINE_VERSION-$ALPINE_ARCH.tar.gz"
 echo "[BlueHat] Fetching Alpine $ALPINE_VERSION minirootfs (musl + APK)"
-fetch_source "https://dl-cdn.alpinelinux.org/alpine/v$ALPINE_VERSION/releases/$ALPINE_ARCH/alpine-minirootfs-$ALPINE_VERSION-$ALPINE_ARCH.tar.gz" "$ALPINE_ROOTFS"
+fetch_source "https://dl-cdn.alpinelinux.org/alpine/v$ALPINE_BRANCH/releases/$ALPINE_ARCH/alpine-minirootfs-$ALPINE_VERSION-$ALPINE_ARCH.tar.gz" "$ALPINE_ROOTFS"
 tar -xzf "$ALPINE_ROOTFS" -C "$R"
 cat > "$R/etc/apk/repositories" <<EOF
-https://dl-cdn.alpinelinux.org/alpine/v$ALPINE_VERSION/main
-https://dl-cdn.alpinelinux.org/alpine/v$ALPINE_VERSION/community
+https://dl-cdn.alpinelinux.org/alpine/v$ALPINE_BRANCH/main
+https://dl-cdn.alpinelinux.org/alpine/v$ALPINE_BRANCH/community
 EOF
 mkdir -p "$WORK/apk-cache" "$R/var/cache/apk"
 cp -an "$WORK/apk-cache/." "$R/var/cache/apk/" 2>/dev/null || true
