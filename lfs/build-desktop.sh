@@ -2,6 +2,7 @@
 set -Eeuo pipefail
 ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 LFS=/mnt/lfs
+JOBS="${JOBS:-2}"
 BLFS_CACHE="$ROOT/.cache/blfs/sources"
 mkdir -p "$BLFS_CACHE"
 
@@ -31,4 +32,4 @@ done
 sudo mkdir -p "$LFS/sources"
 sudo mount --bind "$BLFS_CACHE" "$LFS/sources"
 sudo cp -L /etc/resolv.conf "$LFS/etc/resolv.conf"
-sudo chroot "$LFS" /bin/bash /tmp/bluehat/build-desktop-in-chroot.sh
+sudo chroot "$LFS" /usr/bin/env JOBS="$JOBS" /bin/bash /tmp/bluehat/build-desktop-in-chroot.sh
