@@ -20,6 +20,8 @@ need() {
 for tool in git python3 wget make gcc g++ bison flex patch perl tar xz svn xsltproc sudo; do need "$tool"; done
 
 mkdir -p "$WORK" "$CACHE" "$WORK/kernel-build"
+sudo mkdir -p "$LFS"
+sudo chown "$(id -u):$(id -g)" "$LFS"
 "$ROOT/lfs/fetch-sources.sh"
 
 if [[ ! -s "$CACHE/linux-$KERNEL_VERSION.tar.xz" ]]; then
