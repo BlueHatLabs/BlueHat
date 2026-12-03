@@ -1,4 +1,4 @@
 #!/bin/sh
 export DISPLAY=:0
-export HOME="\${HOME:-/home/bluehat}"
+export HOME="${HOME:-/home/bluehat}"
 exec /usr/bin/bluehat-home
