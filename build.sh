@@ -23,9 +23,62 @@ mkdir -p "$WORK/rootfs" "$WORK/initramfs"
 
 fetch_source() {
   local url="$1" file="$2"
-  if [[ ! -s "$file" ]]; then
-    wget --https-only --timeout=30 --tries=3 -O "$file" "$url"
+  if [[ -s "$file" ]]; then return 0; fi
+  wget --https-only --timeout=30 --tries=3 -O "$file" "$url"
+}
+
+ALPINE_MIRRORS=()
+load_alpine_mirrors() {
+  local list="$WORK/src/alpine-mirrors.txt"
+  local mirror
+  if [[ ! -s "$list" ]]; then
+    wget --https-only --timeout=15 --tries=2 -O "$list" \
+      "https://mirrors.alpinelinux.org/mirrors.txt" 2>/dev/null || true
   fi
+  if [[ -s "$list" ]]; then
+    while IFS= read -r mirror; do
+      mirror="${mirror%/}"
+      [[ "$mirror" == https://* ]] || continue
+      [[ "$mirror" == *[[:space:]]* ]] && continue
+      ALPINE_MIRRORS+=("$mirror")
+    done < "$list"
+  fi
+  ALPINE_MIRRORS+=(
+    "https://dl-cdn.alpinelinux.org/alpine"
+    "https://eu.edge.kernel.org/alpine"
+    "https://ftp.halifax.rwth-aachen.de/alpine"
+    "https://mirror1.hs-esslingen.de/pub/Mirrors/alpine"
+    "https://mirrors.nju.edu.cn/alpine"
+    "https://mirrors.aliyun.com/alpine"
+    "https://mirrors.pardisco.co/alpine"
+    "https://mirror.math.princeton.edu/pub/alpinelinux"
+    "https://alpine.ethz.ch/alpine"
+  )
+  local unique=() seen=" "
+  for mirror in "${ALPINE_MIRRORS[@]}"; do
+    if [[ "$seen" != *" $mirror "* ]]; then
+      unique+=("$mirror")
+      seen+="$mirror "
+    fi
+  done
+  ALPINE_MIRRORS=("${unique[@]}")
+}
+
+fetch_from_alpine_mirrors() {
+  local relative="$1" destination="$2" mirror
+  local attempt=0
+  for mirror in "${ALPINE_MIRRORS[@]}"; do
+    attempt=$((attempt + 1))
+    echo "[BlueHat] Download attempt $attempt: $mirror/$relative"
+    if wget --https-only --timeout=25 --tries=2 --retry-connrefused \
+      -O "$destination.tmp" "$mirror/$relative"; then
+      mv "$destination.tmp" "$destination"
+      return 0
+    fi
+    rm -f "$destination.tmp"
+  done
+  echo "[BlueHat] All Alpine mirrors failed for $relative" >&2
+  return 1
 }
 
 echo "[BlueHat] Fetching Linux $KERNEL_VERSION"
@@ -57,14 +110,11 @@ install -m 0644 "$KERNEL_BUILD/arch/x86/boot/bzImage" "$R/boot/vmlinuz"
 ALPINE_VERSION="${ALPINE_VERSION:-3.22.2}"
 ALPINE_BRANCH="${ALPINE_VERSION%.*}"
 ALPINE_ARCH="x86_64"
+load_alpine_mirrors
 ALPINE_ROOTFS="$WORK/src/alpine-minirootfs-$ALPINE_VERSION-$ALPINE_ARCH.tar.gz"
-echo "[BlueHat] Fetching Alpine $ALPINE_VERSION minirootfs (musl + APK)"
-fetch_source "https://dl-cdn.alpinelinux.org/alpine/v$ALPINE_BRANCH/releases/$ALPINE_ARCH/alpine-minirootfs-$ALPINE_VERSION-$ALPINE_ARCH.tar.gz" "$ALPINE_ROOTFS"
+echo "[BlueHat] Fetching Alpine $ALPINE_VERSION minirootfs (mirror failover enabled)"
+fetch_from_alpine_mirrors "v$ALPINE_BRANCH/releases/$ALPINE_ARCH/alpine-minirootfs-$ALPINE_VERSION-$ALPINE_ARCH.tar.gz" "$ALPINE_ROOTFS"
 tar -xzf "$ALPINE_ROOTFS" -C "$R"
-cat > "$R/etc/apk/repositories" <<EOF
-https://dl-cdn.alpinelinux.org/alpine/v$ALPINE_BRANCH/main
-https://dl-cdn.alpinelinux.org/alpine/v$ALPINE_BRANCH/community
-EOF
 mkdir -p "$WORK/apk-cache" "$R/var/cache/apk"
 cp -an "$WORK/apk-cache/." "$R/var/cache/apk/" 2>/dev/null || true
 APK_PACKAGES=(
@@ -74,16 +124,23 @@ APK_PACKAGES=(
   util-linux e2fsprogs grub grub-bios openssl fltk fltk-dev build-base
 )
 APK_OK=0
-for attempt in 1 2 3 4 5; do
-  echo "[BlueHat] Installing Alpine packages (attempt $attempt/5)"
-  if chroot "$R" /sbin/apk --initdb --keys-dir /etc/apk/keys --repositories-file /etc/apk/repositories add "${APK_PACKAGES[@]}"; then
+APK_MIRROR_INDEX=0
+for mirror in "${ALPINE_MIRRORS[@]}"; do
+  APK_MIRROR_INDEX=$((APK_MIRROR_INDEX + 1))
+  echo "[BlueHat] Trying Alpine APK mirror $APK_MIRROR_INDEX/${#ALPINE_MIRRORS[@]}: $mirror"
+  cat > "$R/etc/apk/repositories" <<EOF
+$mirror/v$ALPINE_BRANCH/main
+$mirror/v$ALPINE_BRANCH/community
+EOF
+  if chroot "$R" /sbin/apk --initdb --keys-dir /etc/apk/keys --repositories-file /etc/apk/repositories update &&
+     chroot "$R" /sbin/apk --keys-dir /etc/apk/keys --repositories-file /etc/apk/repositories add "${APK_PACKAGES[@]}"; then
     APK_OK=1
     break
   fi
-  if [[ "$attempt" -lt 5 ]]; then sleep $((attempt * 5)); fi
+  echo "[BlueHat] Mirror failed; trying the next one"
 done
 if [[ "$APK_OK" -ne 1 ]]; then
-  echo "[BlueHat] APK installation failed after 5 attempts" >&2
+  echo "[BlueHat] Every configured Alpine mirror failed" >&2
   exit 1
 fi
 cp -an "$R/var/cache/apk/." "$WORK/apk-cache/" 2>/dev/null || true
