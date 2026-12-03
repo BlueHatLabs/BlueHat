@@ -32,7 +32,7 @@ while IFS= read -r url || [[ -n "$url" ]]; do
   name="${url##*/}"
   [[ -n "$name" ]] || continue
   case "$name" in
-    lfs-bootscripts-*) url="https://www.linuxfromscratch.org/lfs/downloads/stable/$name" ;;
+    lfs-bootscripts-*) url="https://www.linuxfromscratch.org/lfs/downloads/development/$name" ;;
   esac
   fetch "$url" "$CACHE_DIR/$name"
 done < "$LIST"
