@@ -50,6 +50,7 @@ jobs:
         with:
           path: |
             .cache/lfs/sources
+            .cache/lfs/firmware
             .cache/blfs/sources
           key: bluehat-lfs-13.1-systemd-sources-v3
           restore-keys: |
