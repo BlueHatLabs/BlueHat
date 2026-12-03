@@ -34,6 +34,7 @@ make -C "$KERNEL_SRC" O="$WORK/kernel-build" x86_64_defconfig
 "$KERNEL_SRC/scripts/config" --file "$WORK/kernel-build/.config" \
   --enable BLK_DEV_LOOP --enable ISO9660_FS --enable EXT4_FS \
   --enable SQUASHFS --enable SQUASHFS_XZ --enable OVERLAY_FS \
+  --enable DRM_SIMPLEDRM --enable SYSFB_SIMPLEFB --module DRM_BOCHS \
   --enable SCSI --enable BLK_DEV_SR --enable SCSI_CDROM \
   --enable DEVTMPFS --enable DEVTMPFS_MOUNT --enable PROC_FS \
   --enable SYSFS --enable TMPFS --enable VIRTIO --enable VIRTIO_PCI \
