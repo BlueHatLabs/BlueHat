@@ -2,6 +2,8 @@
 set -Eeuo pipefail
 ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 LFS=/mnt/lfs
+BLFS_CACHE="$ROOT/.cache/blfs/sources"
+mkdir -p "$BLFS_CACHE"
 
 if [[ ! -x "$LFS/sbin/init" || ! -d "$LFS/blfs_root" ]]; then
   echo "[BlueHat] LFS or BLFS tool tree is missing" >&2
@@ -15,9 +17,10 @@ sudo install -D -m 0644 "$ROOT/rootfs/usr/share/applications/bluehat-installer.d
 sudo install -D -m 0644 "$ROOT/blUE.png" "$LFS/usr/share/bluehat/blUE.png"
 
 cleanup() {
-  for mountpoint in run sys proc dev; do
+  for mountpoint in sources run sys proc dev; do
     sudo umount -R "$LFS/$mountpoint" 2>/dev/null || true
   done
+  sudo rm -rf "$LFS/sources"
 }
 trap cleanup EXIT
 
@@ -25,5 +28,7 @@ for mountpoint in dev proc sys run; do
   sudo mount --rbind "/$mountpoint" "$LFS/$mountpoint"
   sudo mount --make-rslave "$LFS/$mountpoint"
 done
+sudo mkdir -p "$LFS/sources"
+sudo mount --bind "$BLFS_CACHE" "$LFS/sources"
 sudo cp -L /etc/resolv.conf "$LFS/etc/resolv.conf"
 sudo chroot "$LFS" /bin/bash /tmp/bluehat/build-desktop-in-chroot.sh
