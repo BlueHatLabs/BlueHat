@@ -18,7 +18,7 @@ permissions:
   contents: read
 
 concurrency:
-  group: bluehat-lfs-iso-\${{ github.ref }}
+  group: bluehat-lfs-iso-${{ github.ref }}
   cancel-in-progress: true
 
 jobs:
@@ -52,14 +52,14 @@ jobs:
             .cache/lfs/sources
             .cache/lfs/firmware
             .cache/blfs/sources
-          key: bluehat-lfs-13.1-systemd-sources-\${{ github.run_id }}-\${{ github.run_attempt }}
+          key: bluehat-lfs-13.1-systemd-sources-${{ github.run_id }}-${{ github.run_attempt }}
           restore-keys: |
             bluehat-lfs-13.1-systemd-sources-
 
       - name: Build Linux From Scratch and BlueHat ISO
         env:
           JOBS: 2
-          LFS_SOURCE_CACHE: \${{ github.workspace }}/.cache/lfs/sources
+          LFS_SOURCE_CACHE: ${{ github.workspace }}/.cache/lfs/sources
         run: |
           chmod +x build.sh lfs/*.sh
           ./build.sh
@@ -72,7 +72,7 @@ jobs:
             .cache/lfs/sources
             .cache/lfs/firmware
             .cache/blfs/sources
-          key: bluehat-lfs-13.1-systemd-sources-\${{ github.run_id }}-\${{ github.run_attempt }}
+          key: bluehat-lfs-13.1-systemd-sources-${{ github.run_id }}-${{ github.run_attempt }}
 
       - name: Verify ISO
         run: |
