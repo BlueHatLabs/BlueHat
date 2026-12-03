@@ -23,19 +23,33 @@ concurrency:
 
 jobs:
   build:
+    name: Build and verify bootable ISO
     runs-on: ubuntu-24.04
     timeout-minutes: 360
     steps:
-      - name: Checkout
+      - name: Checkout source
         uses: actions/checkout@v4
 
+      - name: Validate shell scripts before spending runner time
+        shell: bash
+        run: |
+          set -Eeuo pipefail
+          git diff --check
+          bash -n build.sh lfs/*.sh
+          test -s blUE.png
+          test -s src/bluehat-home.cpp
+          test -s src/bluehat-installer.cpp
+
       - name: Free runner disk space
+        shell: bash
         run: |
           sudo rm -rf /usr/local/lib/android /opt/hostedtoolcache/CodeQL /usr/share/swift || true
           df -h /
 
       - name: Install host build tools
+        shell: bash
         run: |
+          set -Eeuo pipefail
           sudo apt-get update
           sudo apt-get install -y --no-install-recommends \
             build-essential bison gawk texinfo python3 python3-venv python3-pip \
@@ -45,7 +59,7 @@ jobs:
             e2fsprogs util-linux grub-common grub-pc-bin grub-efi-amd64-bin \
             xorriso mtools busybox-static qemu-system-x86 squashfs-tools fonts-dejavu-core
 
-      - name: Restore LFS source archive cache
+      - name: Restore LFS source archives
         uses: actions/cache/restore@v4
         with:
           path: |
@@ -56,15 +70,17 @@ jobs:
           restore-keys: |
             bluehat-lfs-13.1-systemd-sources-
 
-      - name: Build Linux From Scratch and BlueHat ISO
+      - name: Build LFS, desktop and live ISO
+        shell: bash
         env:
           JOBS: 2
           LFS_SOURCE_CACHE: ${{ github.workspace }}/.cache/lfs/sources
         run: |
+          set -Eeuo pipefail
           chmod +x build.sh lfs/*.sh
           ./build.sh
 
-      - name: Save source cache even when build fails
+      - name: Save source archives even after a failed build
         if: always()
         uses: actions/cache/save@v4
         with:
@@ -74,17 +90,20 @@ jobs:
             .cache/blfs/sources
           key: bluehat-lfs-13.1-systemd-sources-${{ github.run_id }}-${{ github.run_attempt }}
 
-      - name: Verify ISO
+      - name: Verify ISO size and checksum
+        shell: bash
         run: |
+          set -Eeuo pipefail
           test -s dist/bluehat-x86_64.iso
           size=$(stat -c '%s' dist/bluehat-x86_64.iso)
           max=$((400 * 1000 * 1000))
+          echo "ISO bytes: $size"
           echo "ISO size: $((size / 1024 / 1024)) MiB"
           test "$size" -le "$max"
           file dist/bluehat-x86_64.iso
           sha256sum dist/bluehat-x86_64.iso | tee dist/bluehat-x86_64.iso.sha256
 
-      - name: Upload ISO
+      - name: Upload verified ISO
         uses: actions/upload-artifact@v4
         with:
           name: bluehat-lfs-x86_64-iso
