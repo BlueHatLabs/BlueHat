@@ -123,7 +123,7 @@ export MAKEFLAGS="-j$JOBS"
 export SRC_ARCHIVE="$CACHE"
 export PROGNAME=lfs
 export INITSYS=systemd
-printf 'yes\nyes\n' | "$JHALFS_VENV/bin/jhalfs"
+yes yes | "$JHALFS_VENV/bin/jhalfs"
 
 test -x "$LFS/sbin/init"
 test -x "$LFS/usr/bin/g++"
