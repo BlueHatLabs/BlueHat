@@ -22,6 +22,8 @@ cleanup() {
     sudo umount -R "$LFS/$mountpoint" 2>/dev/null || true
   done
   sudo rm -rf "$LFS/sources"
+  find "$BLFS_CACHE" -mindepth 1 -type d -prune -exec rm -rf {} +
+  find "$BLFS_CACHE" -type f -name '*.part' -delete
 }
 trap cleanup EXIT
 
