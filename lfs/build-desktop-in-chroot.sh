@@ -34,7 +34,7 @@ sed -i \
   -e 's/-D platforms=x11,wayland/-D platforms=x11/' \
   -e 's/-D gallium-drivers=auto/-D gallium-drivers=radeonsi,llvmpipe/' \
   -e 's/-D vulkan-drivers=auto/-D vulkan-drivers=/' \
-  -e 's/-D video-codecs=all/-D video-codecs=none/' \
+  -e 's/-D video-codecs=all/-D video-codecs=all_free/' \
   "$mesa_script"
 grep -q 'gallium-drivers=radeonsi,llvmpipe' "$mesa_script"
 
