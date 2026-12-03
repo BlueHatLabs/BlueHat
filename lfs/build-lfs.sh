@@ -33,6 +33,7 @@ if [[ ! -d "$KERNEL_SRC" ]]; then tar -C "$WORK" -xf "$CACHE/linux-$KERNEL_VERSI
 make -C "$KERNEL_SRC" O="$WORK/kernel-build" x86_64_defconfig
 "$KERNEL_SRC/scripts/config" --file "$WORK/kernel-build/.config" \
   --enable BLK_DEV_LOOP --enable ISO9660_FS --enable EXT4_FS \
+  --enable SQUASHFS --enable SQUASHFS_XZ --enable OVERLAY_FS \
   --enable SCSI --enable BLK_DEV_SR --enable SCSI_CDROM \
   --enable DEVTMPFS --enable DEVTMPFS_MOUNT --enable PROC_FS \
   --enable SYSFS --enable TMPFS --enable VIRTIO --enable VIRTIO_PCI \
