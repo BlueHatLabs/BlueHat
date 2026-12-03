@@ -97,6 +97,17 @@ printf 'yes\nyes\n' | "$JHALFS_VENV/bin/jhalfs"
 
 test -x "$LFS/sbin/init"
 test -x "$LFS/usr/bin/g++"
+
+FIRMWARE_CACHE="$ROOT/.cache/lfs/firmware"
+mkdir -p "$FIRMWARE_CACHE"
+if [[ ! -d "$FIRMWARE_CACHE/.git" ]]; then
+  rm -rf "$FIRMWARE_CACHE"
+  git clone --depth 1 --filter=blob:none --sparse https://git.kernel.org/pub/scm/linux/kernel/git/firmware/linux-firmware.git "$FIRMWARE_CACHE"
+fi
+git -C "$FIRMWARE_CACHE" sparse-checkout set amdgpu
+sudo mkdir -p "$LFS/lib/firmware/amdgpu"
+sudo cp -a "$FIRMWARE_CACHE/amdgpu/." "$LFS/lib/firmware/amdgpu/"
+sudo install -m 0644 "$FIRMWARE_CACHE/WHENCE" "$LFS/lib/firmware/WHENCE"
 if [[ ! -d "$LFS/blfs_root" ]]; then
   echo "[BlueHat] jhalfs did not install the BLFS build tools" >&2
   exit 1
