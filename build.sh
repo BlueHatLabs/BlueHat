@@ -38,8 +38,10 @@ load_alpine_mirrors() {
   if [[ -s "$list" ]]; then
     while IFS= read -r mirror; do
       mirror="${mirror%/}"
-      [[ "$mirror" == https://* ]] || continue
+      [[ -n "$mirror" ]] || continue
+      [[ "$mirror" == http://* || "$mirror" == https://* ]] || continue
       [[ "$mirror" == *[[:space:]]* ]] && continue
+      mirror="https://${mirror#http://}"
       ALPINE_MIRRORS+=("$mirror")
     done < "$list"
   fi
