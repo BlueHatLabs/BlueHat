@@ -8,7 +8,7 @@ export LC_ALL=C
 cd /blfs_root
 make REV=systemd "$PWD/Config.in"
 
-wanted=(mesa xorg-server fltk xinit libpng libjpeg-turbo freetype fontconfig)
+wanted=(mesa xorg-server fltk xinit sudo libpng libjpeg-turbo freetype fontconfig)
 {
   printf '%s\n' 'optDependency=2' 'MAIL_SERVER=sendmail' 'SUDO=n' 'LANGUAGE=en_US.UTF-8' 'WRAP_INSTALL=n' 'DEL_LA_FILES=y' 'STATS=n'
   for package in "\${wanted[@]}"; do
@@ -81,6 +81,17 @@ export LANG=en_US.UTF-8
 EOF
 chown -R bluehat:bluehat /home/bluehat
 chmod 0644 /home/bluehat/.bash_profile /home/bluehat/.bashrc
+mkdir -p /etc/systemd/network
+cat > /etc/systemd/network/20-wired.network <<'EOF'
+[Match]
+Name=en* eth*
+
+[Network]
+DHCP=yes
+IPv6AcceptRA=yes
+EOF
+systemctl --root=/ enable systemd-networkd.service systemd-resolved.service
+ln -sfn ../run/systemd/resolve/stub-resolv.conf /etc/resolv.conf
 
 for binary in Xorg startx bluehat-home bluehat-installer sudo; do
   command -v "$binary" >/dev/null 2>&1 || {
