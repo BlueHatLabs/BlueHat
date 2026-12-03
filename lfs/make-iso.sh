@@ -6,7 +6,7 @@ WORK="$ROOT/.build"
 DIST="$ROOT/dist"
 INITRD="$WORK/initramfs"
 ISO_ROOT="$WORK/iso"
-JOBS="\${JOBS:-2}"
+JOBS="${JOBS:-2}"
 MAX_ISO_BYTES=$((400 * 1000 * 1000))
 
 for tool in busybox grub-mkrescue xorriso mksquashfs mke2fs cpio gzip; do
