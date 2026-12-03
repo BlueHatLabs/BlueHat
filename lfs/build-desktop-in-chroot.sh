@@ -49,13 +49,13 @@ cd bluehat-src
 
 fetch_lxde() {
   local name="$1" version="$2" sum="$3"
-  local archive="$name-$version.tar.xz"
+  local archive="/sources/$name-$version.tar.xz"
   if [[ ! -s "$archive" ]]; then
-    wget --https-only --timeout=45 --tries=5 -O "$archive.part" "https://raw.githubusercontent.com/lxde/releases/master/releases/$archive"
+    wget --https-only --timeout=45 --tries=5 -O "$archive.part" "https://raw.githubusercontent.com/lxde/releases/master/releases/$name-$version.tar.xz"
     mv "$archive.part" "$archive"
   fi
   printf '%s  %s\n' "$sum" "$archive" | sha256sum -c -
-  tar -xf "$archive"
+  tar -xf "$archive" -C /sources/bluehat-src
 }
 
 fetch_lxde menu-cache 1.1.1 8232399b45b0b99bd480ec6df8fb9a5b8e034cc31c90b375916b372631f4531a
@@ -83,14 +83,15 @@ make install
 cd ..
 
 wget --https-only --timeout=45 --tries=5 -O /sources/tint2-17.0.2.tar.gz "https://gitlab.com/o9000/tint2/-/archive/17.0.2/tint2-17.0.2.tar.gz"
-tar -xzf /sources/tint2-17.0.2.tar.gz
-cmake -S tint2-17.0.2 -B tint2-17.0.2/build -DCMAKE_BUILD_TYPE=Release -DCMAKE_INSTALL_PREFIX=/usr
-cmake --build tint2-17.0.2/build --parallel "$JOBS"
-cmake --install tint2-17.0.2/build
+tar -xzf /sources/tint2-17.0.2.tar.gz -C /sources/bluehat-src
+cmake -S /sources/bluehat-src/tint2-17.0.2 -B /sources/bluehat-src/tint2-17.0.2/build -DCMAKE_BUILD_TYPE=Release -DCMAKE_INSTALL_PREFIX=/usr
+cmake --build /sources/bluehat-src/tint2-17.0.2/build --parallel "$JOBS"
+cmake --install /sources/bluehat-src/tint2-17.0.2/build
 
 g++ -std=c++17 -O2 -pipe -s /tmp/bluehat/bluehat-installer.cpp -o /usr/bin/bluehat-installer $(fltk-config --cxxflags --ldflags --use-images)
 chmod 0755 /usr/bin/bluehat-installer
 ldconfig
+find /sources -mindepth 1 -type d -prune -exec rm -rf {} +
 
 for binary in Xorg startx openbox tint2 pcmanfm xterm bluehat-installer; do
   command -v "$binary" >/dev/null 2>&1 || {
