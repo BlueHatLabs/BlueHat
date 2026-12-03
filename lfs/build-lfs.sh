@@ -81,7 +81,7 @@ EOF
 echo "[BlueHat] Building LFS 13.1-systemd with jhalfs"
 export MAKEFLAGS="-j$JOBS"
 export SRC_ARCHIVE="$CACHE"
-printf 'yes\n' | "$JHALFS_VENV/bin/jhalfs"
+printf 'yes\nyes\n' | "$JHALFS_VENV/bin/jhalfs"
 
 test -x "$LFS/sbin/init"
 test -x "$LFS/usr/bin/g++"
@@ -95,4 +95,7 @@ if [[ -z "$KERNEL" ]]; then
   find "$LFS/boot" -maxdepth 2 -type f -print >&2 || true
   exit 1
 fi
+sudo rm -rf "$LFS/sources" "$LFS/tools" "$LFS/jhalfs"
+if [[ -L /tools ]]; then sudo rm -f /tools; fi
+rm -rf "$KERNEL_SRC" "$WORK/kernel-build" "$JHALFS_SRC" "$JHALFS_VENV"
 echo "[BlueHat] LFS base system completed."

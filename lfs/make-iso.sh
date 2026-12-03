@@ -130,6 +130,7 @@ EOF
 
 grub-mkrescue -o "$DIST/bluehat-x86_64.iso" "$ISO_ROOT" >/dev/null
 chmod 0644 "$DIST/bluehat-x86_64.iso"
+rm -rf "$ROOTFS_IMAGE" "$ISO_ROOT" "$INITRD"
 echo "[BlueHat] ISO created: $DIST/bluehat-x86_64.iso"
 echo "[BlueHat] ISO size: $(stat -c '%s' "$DIST/bluehat-x86_64.iso") bytes"
 
