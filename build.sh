@@ -185,11 +185,24 @@ for bin in "$R"/usr/bin/dialog "$R"/usr/bin/openssl "$R"/usr/sbin/grub-install "
     dest="$R$lib"
     mkdir -p "$(dirname "$dest")"
     cp -L "$lib" "$dest"
-  done < <(ldd "$bin" 2>/dev/null | awk '/=> \/[^ ]+/ {print $3} /^\// {print $1}' | sort -u)
+  done < <(ldd "$bin" 2>/dev/null | sed -nE 's/.*=> (\/[^ ]+).*/\1/p; s/^\s*(\/[^ ]+).*/\1/p' | sort -u)
+  interpreter="$(readelf -l "$bin" 2>/dev/null | sed -nE 's/.*Requesting program interpreter: ([^]]+).*/\1/p' | head -n1)"
+  if [[ -n "$interpreter" && -e "$interpreter" ]]; then
+    install -D -m 0755 "$interpreter" "$R$interpreter"
+  fi
 done
 if [[ -x /usr/bin/sfdisk ]]; then install -D -m 0755 /usr/bin/sfdisk "$R/usr/bin/sfdisk"; fi
 if [[ -x /usr/sbin/mkfs.ext4 ]]; then :; elif [[ -x /sbin/mkfs.ext4 ]]; then install -D -m 0755 /sbin/mkfs.ext4 "$R/sbin/mkfs.ext4"; fi
 if [[ -x /usr/sbin/blkid ]]; then :; elif [[ -x /sbin/blkid ]]; then install -D -m 0755 /sbin/blkid "$R/sbin/blkid"; fi
+
+if [[ ! -x "$R/usr/bin/dialog" ]]; then
+  echo "dialog was not copied into the live root filesystem." >&2
+  exit 1
+fi
+if ! chroot "$R" /usr/bin/dialog --version >/dev/null 2>&1; then
+  echo "dialog cannot execute inside the staged root filesystem; check its runtime libraries." >&2
+  exit 1
+fi
 
 install -D -m 0755 "$ROOT/scripts/bluehat-install" "$R/usr/sbin/bluehat-install"
 ln -sfn /usr/sbin/bluehat-install "$R/usr/bin/bluehat-install"
