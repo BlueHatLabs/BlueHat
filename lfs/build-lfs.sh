@@ -59,6 +59,9 @@ fi
 mkdir -p "$HOME/.jhalfs"
 cat > "$HOME/.jhalfs/config" <<EOF
 CONFIG_BOOK_LFS_SYSD=y
+CONFIG_PROGNAME="lfs"
+CONFIG_INITSYS="systemd"
+CONFIG_RUN_ME="./jhalfs run"
 CONFIG_BRANCH=y
 CONFIG_BRANCH_ID="13.1-systemd"
 CONFIG_BUILDDIR="$LFS"
