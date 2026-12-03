@@ -1,0 +1,19 @@
+#!/bin/ash
+export PATH=/bin:/sbin:/usr/bin:/usr/sbin
+mount -t devtmpfs devtmpfs /dev 2>/dev/null || mount -t tmpfs -o mode=0755 devtmpfs /dev
+mount -t proc proc /proc
+mount -t sysfs sysfs /sys
+mount -t tmpfs -o mode=0755,nosuid,nodev tmpfs /run
+mkdir -p /dev/pts /dev/shm
+mount -t devpts devpts /dev/pts
+mount -t tmpfs -o mode=1777,nosuid,nodev tmpfs /tmp
+[ -x /sbin/mdev ] && { echo /sbin/mdev > /proc/sys/kernel/hotplug 2>/dev/null; mdev -s; }
+hostname BlueHat
+clear 2>/dev/null
+cat /etc/issue
+echo "Live environment ready. No disk has been modified."
+echo "Run 'help' for commands; 'bluehat-install' starts the installer."
+while true; do
+  /bin/ash -l
+  echo "Shell exited. Starting a new shell..."
+done

@@ -1,0 +1,199 @@
+#!/usr/bin/env bash
+set -Eeuo pipefail
+
+ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
+WORK="${WORK_DIR:-$ROOT/.build}"
+DIST="$ROOT/dist"
+KERNEL_VERSION="${KERNEL_VERSION:-6.12.58}"
+BUSYBOX_VERSION="${BUSYBOX_VERSION:-1.37.0}"
+JOBS="${JOBS:-$(nproc)}"
+
+if [[ "$EUID" -ne 0 ]]; then
+  echo "Run with sudo: sudo ./build.sh" >&2
+  exit 1
+fi
+
+for cmd in make gcc bc bison flex xz cpio gzip wget rsync xorriso grub-mkrescue ldd; do
+  command -v "$cmd" >/dev/null 2>&1 || { echo "Missing build dependency: $cmd" >&2; exit 1; }
+done
+
+mkdir -p "$WORK/src" "$WORK/rootfs" "$WORK/initramfs" "$DIST"
+rm -rf "$WORK/rootfs" "$WORK/initramfs"
+mkdir -p "$WORK/rootfs" "$WORK/initramfs"
+
+fetch_source() {
+  local url="$1" file="$2"
+  if [[ ! -s "$file" ]]; then
+    wget --https-only --timeout=30 --tries=3 -O "$file" "$url"
+  fi
+}
+
+echo "[BlueHat] Fetching Linux $KERNEL_VERSION"
+fetch_source "https://cdn.kernel.org/pub/linux/kernel/v6.x/linux-$KERNEL_VERSION.tar.xz" "$WORK/src/linux-$KERNEL_VERSION.tar.xz"
+if [[ ! -d "$WORK/src/linux-$KERNEL_VERSION" ]]; then
+  tar -C "$WORK/src" -xf "$WORK/src/linux-$KERNEL_VERSION.tar.xz"
+fi
+KERNEL_SRC="$WORK/src/linux-$KERNEL_VERSION"
+KERNEL_BUILD="$WORK/kernel-build"
+mkdir -p "$KERNEL_BUILD"
+make -C "$KERNEL_SRC" O="$KERNEL_BUILD" x86_64_defconfig
+"$KERNEL_SRC/scripts/kconfig/merge_config.sh" -m -O "$KERNEL_BUILD" "$KERNEL_BUILD/.config" "$ROOT/config/kernel.fragment"
+"$KERNEL_SRC/scripts/config" --file "$KERNEL_BUILD/.config" \
+  --enable PRINTK --enable TTY --enable SERIAL_8250 --enable SERIAL_8250_CONSOLE \
+  --enable DEVTMPFS --enable DEVTMPFS_MOUNT --enable PROC_FS --enable SYSFS --enable TMPFS \
+  --enable EXT4_FS --enable MSDOS_PARTITION --enable EFI_PARTITION \
+  --enable PCI --enable BLOCK --enable SCSI --enable BLK_DEV_SD --enable ATA --enable SATA_AHCI \
+  --enable VIRTIO --enable VIRTIO_PCI --enable VIRTIO_BLK --enable VIRTIO_NET \
+  --enable E1000 --enable E1000E --enable NET --enable INET --enable UNIX --enable PACKET \
+  --enable BINFMT_ELF --disable DEBUG_INFO --disable DEBUG_INFO_DWARF5 \
+  --disable KALLSYMS_ALL --disable KGDB --disable KPROBES --disable LOCALVERSION_AUTO
+make -C "$KERNEL_SRC" O="$KERNEL_BUILD" olddefconfig
+make -C "$KERNEL_SRC" O="$KERNEL_BUILD" -j"$JOBS" bzImage
+
+R="$WORK/rootfs"
+mkdir -p "$R/boot"
+install -m 0644 "$KERNEL_BUILD/arch/x86/boot/bzImage" "$R/boot/vmlinuz"
+
+echo "[BlueHat] Building static BusyBox $BUSYBOX_VERSION"
+fetch_source "https://busybox.net/downloads/busybox-$BUSYBOX_VERSION.tar.bz2" "$WORK/src/busybox-$BUSYBOX_VERSION.tar.bz2"
+if [[ ! -d "$WORK/src/busybox-$BUSYBOX_VERSION" ]]; then
+  tar -C "$WORK/src" -xf "$WORK/src/busybox-$BUSYBOX_VERSION.tar.bz2"
+fi
+BUSYBOX_SRC="$WORK/src/busybox-$BUSYBOX_VERSION"
+make -C "$BUSYBOX_SRC" defconfig
+sed -i \
+  -e 's/^# CONFIG_STATIC is not set/CONFIG_STATIC=y/' \
+  -e 's/^CONFIG_TC=y/# CONFIG_TC is not set/' \
+  "$BUSYBOX_SRC/.config"
+make -C "$BUSYBOX_SRC" oldconfig </dev/null
+make -C "$BUSYBOX_SRC" -j"$JOBS"
+make -C "$BUSYBOX_SRC" CONFIG_PREFIX="$R" install
+
+mkdir -p "$R"/{dev,proc,sys,run,tmp,root,home,boot/grub,etc/init.d,etc/network,var/log,var/tmp,usr/bin,usr/sbin,opt/bluehat}
+rsync -a "$ROOT/rootfs/" "$R/"
+chmod 1777 "$R/tmp" "$R/var/tmp"
+ln -sfn /bin/ash "$R/bin/sh"
+ln -sfn /sbin/init "$R/init"
+
+cat > "$R/etc/profile" <<'EOF'
+export PATH=/bin:/sbin:/usr/bin:/usr/sbin
+export HOME=/root
+export TERM=${TERM:-linux}
+umask 022
+EOF
+cat > "$R/etc/issue" <<'EOF'
+
+  ____  _          _   _       _
+ | __ )| |_   _  ___| | | | __ _| |_
+ |  _ \| | | | |/ _ \ |_| |/ _` | __|
+ | |_) | | |_| |  __/  _  | (_| | |_
+ |____/|_|\__,_|\___|_| |_|\__,_|\__|
+
+ BlueHat Linux - minimal x86_64 system
+EOF
+cat > "$R/etc/passwd" <<'EOF'
+root:x:0:0:root:/root:/bin/ash
+EOF
+cat > "$R/etc/shadow" <<'EOF'
+root::19700:0:99999:7:::
+EOF
+chmod 0600 "$R/etc/shadow"
+cat > "$R/etc/group" <<'EOF'
+root:x:0:
+wheel:x:10:root
+users:x:100:
+EOF
+cat > "$R/etc/motd" <<'EOF'
+Welcome to BlueHat Linux.
+This is a minimal command-line system. Type 'help' for built-in commands.
+EOF
+cat > "$R/root/.profile" <<'EOF'
+. /etc/profile
+clear 2>/dev/null
+cat /etc/issue
+echo "Type 'help' for commands or 'bluehat-install' to install to a disk."
+EOF
+cat > "$R/usr/bin/help" <<'EOF'
+#!/bin/ash
+cat <<'HELP'
+BlueHat quick help
+------------------
+help             Show this help
+uname -a         Kernel and architecture
+ip link          Network interfaces
+udhcpc -i eth0   Request an IPv4 lease
+ping 1.1.1.1     Test network connectivity
+bluehat-install  Install BlueHat to a disk (ERASES the selected disk)
+reboot           Restart the computer
+poweroff         Shut down
+HELP
+EOF
+chmod 0755 "$R/usr/bin/help"
+chmod 0755 "$R/etc/init.d/rcS"
+
+echo "[BlueHat] Preparing installer tools"
+for bin in /usr/sbin/grub-install /usr/bin/grub-mkimage /usr/bin/grub-probe /usr/bin/grub-bios-setup /usr/bin/grub-mkrelpath /usr/bin/grub-file /usr/sbin/mkfs.ext4 /usr/sbin/mke2fs /usr/sbin/sfdisk /usr/sbin/blkid /usr/bin/blkid; do
+  if [[ -x "$bin" ]]; then install -D -m 0755 "$bin" "$R$bin"; fi
+done
+[[ -d /usr/lib/grub ]] && cp -a /usr/lib/grub "$R/usr/lib/"
+[[ -d /usr/share/grub ]] && cp -a /usr/share/grub "$R/usr/share/"
+mkdir -p "$R/lib" "$R/lib64" "$R/usr/lib"
+for bin in "$R"/usr/sbin/grub-install "$R"/usr/bin/grub-* "$R"/usr/sbin/mkfs.ext4 "$R"/usr/sbin/mke2fs "$R"/usr/sbin/sfdisk "$R"/usr/sbin/blkid "$R"/usr/bin/blkid; do
+  [[ -x "$bin" ]] || continue
+  while IFS= read -r lib; do
+    [[ -f "$lib" ]] || continue
+    dest="$R$lib"
+    mkdir -p "$(dirname "$dest")"
+    cp -L "$lib" "$dest"
+  done < <(ldd "$bin" 2>/dev/null | awk '/=> \/[^ ]+/ {print $3} /^\// {print $1}' | sort -u)
+done
+if [[ -x /usr/bin/sfdisk ]]; then install -D -m 0755 /usr/bin/sfdisk "$R/usr/bin/sfdisk"; fi
+if [[ -x /usr/sbin/mkfs.ext4 ]]; then :; elif [[ -x /sbin/mkfs.ext4 ]]; then install -D -m 0755 /sbin/mkfs.ext4 "$R/sbin/mkfs.ext4"; fi
+if [[ -x /usr/sbin/blkid ]]; then :; elif [[ -x /sbin/blkid ]]; then install -D -m 0755 /sbin/blkid "$R/sbin/blkid"; fi
+
+install -D -m 0755 "$ROOT/scripts/bluehat-install" "$R/usr/sbin/bluehat-install"
+ln -sfn /usr/sbin/bluehat-install "$R/usr/bin/bluehat-install"
+
+echo "[BlueHat] Packing installable root filesystem"
+tar -C "$R" --exclude=./boot/vmlinuz --exclude='./dev/*' --exclude='./proc/*' --exclude='./sys/*' --exclude='./run/*' --exclude='./tmp/*' -czf "$WORK/rootfs.tar.gz" .
+cp "$WORK/rootfs.tar.gz" "$R/opt/bluehat/rootfs.tar.gz"
+
+echo "[BlueHat] Building live initramfs"
+STAGE="$WORK/initramfs"
+rsync -aH "$R/" "$STAGE/"
+install -D -m 0755 "$ROOT/scripts/live-init" "$STAGE/init"
+mkdir -p "$STAGE/dev" "$STAGE/proc" "$STAGE/sys" "$STAGE/run"
+(
+  cd "$STAGE"
+  find . -print0 | cpio --null -o --format=newc --owner=0:0 2>/dev/null | gzip -9
+) > "$WORK/initramfs.cpio.gz"
+
+echo "[BlueHat] Creating BIOS bootable ISO"
+ISO_ROOT="$WORK/iso"
+rm -rf "$ISO_ROOT"
+mkdir -p "$ISO_ROOT/boot/grub"
+cp "$R/boot/vmlinuz" "$ISO_ROOT/boot/vmlinuz"
+cp "$WORK/initramfs.cpio.gz" "$ISO_ROOT/boot/bluehat-initramfs.cpio.gz"
+cat > "$ISO_ROOT/boot/grub/grub.cfg" <<'EOF'
+set timeout=5
+set default=0
+
+menuentry "BlueHat Linux (Live)" {
+    linux /boot/vmlinuz console=tty0 console=ttyS0,115200n8 loglevel=3
+    initrd /boot/bluehat-initramfs.cpio.gz
+}
+
+menuentry "BlueHat Linux (Live, safe console)" {
+    linux /boot/vmlinuz nomodeset console=tty0
+    initrd /boot/bluehat-initramfs.cpio.gz
+}
+EOF
+grub-mkrescue -o "$DIST/bluehat-x86_64.iso" "$ISO_ROOT" >/dev/null 2>&1
+chmod 0644 "$DIST/bluehat-x86_64.iso"
+ISO_BYTES="$(stat -c '%s' "$DIST/bluehat-x86_64.iso")"
+echo "[BlueHat] ISO size: $ISO_BYTES bytes"
+if (( ISO_BYTES >= 104857600 )); then
+  echo "ISO exceeds the 100 MiB target." >&2
+  exit 1
+fi
+echo "[BlueHat] ISO created: $DIST/bluehat-x86_64.iso"

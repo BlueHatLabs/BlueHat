@@ -1,0 +1,76 @@
+name: Build BlueHat ISO
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - "build.sh"
+      - "config/**"
+      - "rootfs/**"
+      - "scripts/**"
+      - ".github/workflows/build-iso.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: bluehat-iso-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  build:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 90
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Install build dependencies
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends \
+            build-essential bc bison flex libelf-dev libssl-dev libncurses-dev \
+            cpio xz-utils gzip wget ca-certificates rsync file \
+            e2fsprogs fdisk util-linux grub-common grub-pc-bin xorriso mtools \
+            qemu-system-x86
+
+      - name: Build BlueHat
+        run: |
+          chmod +x build.sh
+          sudo -E ./build.sh
+
+      - name: Verify ISO size
+        run: |
+          test -s dist/bluehat-x86_64.iso
+          size=$(stat -c '%s' dist/bluehat-x86_64.iso)
+          echo "ISO size: $size bytes"
+          test "$size" -lt 104857600 || {
+            echo "::error::BlueHat ISO exceeds the 100 MiB target."
+            exit 1
+          }
+
+      - name: Boot smoke test (QEMU)
+        shell: bash
+        run: |
+          set +e
+          timeout 45s qemu-system-x86_64 \
+            -machine accel=tcg -m 512 -cdrom dist/bluehat-x86_64.iso \
+            -boot d -display none -serial stdio -monitor none -no-reboot \
+            > qemu-boot.log 2>&1
+          status=$?
+          set -e
+          cat qemu-boot.log
+          if [[ "$status" -ne 124 && "$status" -ne 0 ]]; then
+            echo "::error::QEMU exited unexpectedly with status $status"
+            exit 1
+          fi
+          grep -q "Live environment ready" qemu-boot.log
+
+      - name: Upload ISO
+        uses: actions/upload-artifact@v4
+        with:
+          name: bluehat-x86_64-iso
+          path: dist/bluehat-x86_64.iso
+          if-no-files-found: error
+          retention-days: 30

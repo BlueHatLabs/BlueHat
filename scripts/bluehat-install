@@ -1,0 +1,75 @@
+#!/bin/ash
+set -eu
+
+say() { printf '%s\n' "$*"; }
+fail() { say "ERROR: $*"; exit 1; }
+
+[ "$(id -u)" = "0" ] || fail "Run the installer as root."
+[ -f /opt/bluehat/rootfs.tar.gz ] || fail "Install root filesystem is missing."
+
+say ""
+say "BlueHat Linux installer"
+say "======================="
+say "This installer creates a new DOS partition table and formats one partition."
+say "ALL DATA on the selected disk will be destroyed."
+say ""
+say "Available disks:"
+for disk in /dev/sd? /dev/vd? /dev/nvme?n1; do
+  [ -b "$disk" ] || continue
+  say "  $disk"
+done
+say ""
+printf "Target disk (example /dev/sda): "
+read -r DISK
+[ -b "$DISK" ] || fail "That is not a block device."
+case "$DISK" in
+  /dev/sd[a-z]|/dev/vd[a-z]|/dev/nvme[0-9]n[0-9]) ;;
+  *) fail "Unsupported disk name. Refusing to continue." ;;
+esac
+say ""
+say "You selected $DISK. This will ERASE the entire disk."
+printf "Type ERASE to confirm: "
+read -r CONFIRM
+[ "$CONFIRM" = "ERASE" ] || fail "Confirmation did not match. Nothing was changed."
+
+case "$DISK" in
+  /dev/nvme*) PART="${DISK}p1" ;;
+  *) PART="${DISK}1" ;;
+esac
+
+say "Partitioning $DISK..."
+sfdisk --wipe always "$DISK" <<'EOF'
+label: dos
+unit: sectors
+
+start=2048, type=83, bootable
+EOF
+sync
+sleep 2
+[ -b "$PART" ] || fail "Partition $PART did not appear. Reboot and retry."
+say "Formatting $PART as ext4..."
+mkfs.ext4 -F -L BLUEHAT "$PART"
+mkdir -p /mnt/bluehat
+mount "$PART" /mnt/bluehat
+say "Installing the base system..."
+tar -xzf /opt/bluehat/rootfs.tar.gz -C /mnt/bluehat
+mkdir -p /mnt/bluehat/dev /mnt/bluehat/proc /mnt/bluehat/sys /mnt/bluehat/run /mnt/bluehat/tmp /mnt/bluehat/boot/grub
+cp /boot/vmlinuz /mnt/bluehat/boot/vmlinuz
+UUID="$(blkid -s UUID -o value "$PART")"
+[ -n "$UUID" ] || fail "Could not read the filesystem UUID."
+cat > /mnt/bluehat/boot/grub/grub.cfg <<EOF
+set timeout=3
+set default=0
+menuentry "BlueHat Linux" {
+    search --no-floppy --fs-uuid --set=root $UUID
+    linux /boot/vmlinuz root=UUID=$UUID rootfstype=ext4 rw rootwait console=tty0
+}
+EOF
+say "Installing the BIOS bootloader..."
+grub-install --target=i386-pc --boot-directory=/mnt/bluehat/boot --recheck "$DISK"
+sync
+umount /mnt/bluehat
+say ""
+say "BlueHat has been installed to $DISK."
+say "Remove the ISO and reboot. The installer does not create user accounts."
+say "The installed system starts on tty1; log in as root (no password is set)."
