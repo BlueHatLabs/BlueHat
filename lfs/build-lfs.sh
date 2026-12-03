@@ -38,7 +38,10 @@ make -C "$KERNEL_SRC" O="$WORK/kernel-build" x86_64_defconfig
   --enable SYSFS --enable TMPFS --enable VIRTIO --enable VIRTIO_PCI \
   --enable VIRTIO_BLK --enable VIRTIO_NET --enable ATA --enable SATA_AHCI \
   --enable BLK_DEV_SD --enable BINFMT_ELF --enable SERIAL_8250 \
-  --enable SERIAL_8250_CONSOLE --disable DEBUG_INFO --disable DEBUG_INFO_DWARF5 \
+  --enable SERIAL_8250_CONSOLE --enable DRM --module DRM_AMDGPU \
+  --enable DRM_AMDGPU_SI --enable DRM_AMDGPU_CIK --enable DRM_AMD_DC \
+  --module DRM_RADEON --enable DRM_VGEM \
+  --disable DEBUG_INFO --disable DEBUG_INFO_DWARF5 \
   --disable LOCALVERSION_AUTO
 make -C "$KERNEL_SRC" O="$WORK/kernel-build" olddefconfig
 cp "$WORK/kernel-build/.config" "$KERNEL_CONFIG"
