@@ -46,7 +46,7 @@ make -C "$KERNEL_SRC" O="$WORK/kernel-build" x86_64_defconfig
 make -C "$KERNEL_SRC" O="$WORK/kernel-build" olddefconfig
 cp "$WORK/kernel-build/.config" "$KERNEL_CONFIG"
 
-if [[ ! -d "$JHALFS_SRC/.git" ]]; then
+if [[ ! -d "$JHALFS_SRC/.git" || ! -f "$JHALFS_SRC/setup.py" ]]; then
   rm -rf "$JHALFS_SRC"
   git clone --depth 1 https://github.com/automate-lfs/jhalfs.git "$JHALFS_SRC"
 fi
