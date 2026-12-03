@@ -42,6 +42,7 @@ jobs:
             .build/src
             .build/kernel-build
             .build/ui
+            .build/apk-cache
           key: bluehat-x86_64-linux-6.12.58-busybox-1.37.0-${{ hashFiles('config/kernel.fragment') }}-${{ github.sha }}
           restore-keys: |
             bluehat-x86_64-linux-6.12.58-busybox-1.37.0-${{ hashFiles('config/kernel.fragment') }}-
@@ -73,7 +74,7 @@ jobs:
             echo "::error::QEMU exited unexpectedly with status $status"
             exit 1
           fi
-          grep -q "Live environment ready" qemu-boot.log
+          grep -q "BlueHat graphical live environment starting" qemu-boot.log
 
       - name: Upload ISO
         uses: actions/upload-artifact@v4
