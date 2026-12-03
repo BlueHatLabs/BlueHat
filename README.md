@@ -6,15 +6,17 @@ BlueHat is migrating from Alpine Linux to a source-built Linux From Scratch
 ## Target system
 
 - Linux From Scratch 13.1-systemd base
-- Source-built GNU toolchain and userspace
-- systemd init
-- ext4 root filesystem
+- BLFS 13.1-systemd graphical stack
+- Xorg, Mesa, Openbox, Tint2, PCManFM and xterm
+- FLTK-based BlueHat graphical installer
+- systemd init and ext4 root filesystem
 - GRUB bootable live ISO
 - BlueHat C++ console branding
 - No package manager in the installed OS
 
 APT is used only by the temporary Ubuntu GitHub Actions runner to install build
-dependencies. It is not copied into the BlueHat root filesystem.
+dependencies. It is not copied into the BlueHat root filesystem. The BLFS tool
+is used only during the source build and is not a package manager.
 
 ## Build
 
@@ -23,16 +25,17 @@ On a supported Ubuntu host with the dependencies from
 
     JOBS=2 ./build.sh
 
-The build uses the official LFS 13.1-systemd source archive list and checksum
-manifest. Source downloads are cached in .cache/lfs/sources. The output is
-dist/bluehat-x86_64.iso.
+The pipeline builds LFS, enables the BLFS 13.1 source-build tool, resolves and
+builds the graphical dependency chain, builds PCManFM and Tint2 from their
+upstream release sources, compiles the FLTK installer, then creates the live
+root filesystem and ISO. LFS and BLFS source archives are cached under
+.cache/lfs/sources and .cache/blfs/sources.
 
-## Current migration scope
+The output is dist/bluehat-x86_64.iso. The ISO contains both the live root
+filesystem image and a compressed installation payload used by the installer.
 
-The LFS base and live-ISO pipeline are being brought up first. The original
-Xorg/Openbox/Tint2/PCManFM desktop and FLTK graphical installer are retained as
-source inputs, but their BLFS source dependency chain has not yet been
-integrated into the new root filesystem. The current LFS image is not yet the
-finished graphical BlueHat release.
+## Verification status
 
-See lfs/README.md for the exact build stages and current limitations.
+The desktop build stage is now wired into the main build pipeline. Its first
+full GitHub Actions run must pass the desktop build, ISO verification, and
+QEMU boot checks before this migration can be called complete.
