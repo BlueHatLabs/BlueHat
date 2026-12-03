@@ -48,10 +48,13 @@ jobs:
       - name: Restore LFS source archive cache
         uses: actions/cache@v4
         with:
-          path: .cache/lfs/sources
+          path: |
+            .cache/lfs/sources
+            .cache/blfs/sources
           key: bluehat-lfs-13.1-systemd-sources-v3
           restore-keys: |
             bluehat-lfs-13.1-systemd-sources-
+          save-always: true
 
       - name: Build Linux From Scratch and BlueHat ISO
         env:
