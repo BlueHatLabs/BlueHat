@@ -6,7 +6,7 @@ export LANG=C
 export LC_ALL=C
 
 cd /blfs_root
-make REV=systemd Config.in
+make REV=systemd "$PWD/Config.in"
 
 wanted=(twm mesa xorg-server fltk openbox xterm xinit dosfstools gtk3 libexif vala imlib2 cairo pango startup-notification cmake llvm libpng libjpeg-turbo freetype fontconfig)
 {
@@ -21,7 +21,7 @@ wanted=(twm mesa xorg-server fltk openbox xterm xinit dosfstools gtk3 libexif va
   done
 } > configuration
 
-printf '%s\n' yes | make REV=systemd book.xml
+printf '%s\n' yes | make REV=systemd "$PWD/book.xml"
 test -s book.xml
 test -d scripts
 test "$(find scripts -maxdepth 1 -type f | wc -l)" -gt 0
