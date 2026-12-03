@@ -64,11 +64,14 @@ cat > "$R/etc/apk/repositories" <<EOF
 https://dl-cdn.alpinelinux.org/alpine/v$ALPINE_VERSION/main
 https://dl-cdn.alpinelinux.org/alpine/v$ALPINE_VERSION/community
 EOF
-apk --root "$R" --initdb --keys-dir "$R/etc/apk/keys" --repositories-file "$R/etc/apk/repositories" add --no-cache \
+mkdir -p "$WORK/apk-cache" "$R/var/cache/apk"
+cp -an "$WORK/apk-cache/." "$R/var/cache/apk/" 2>/dev/null || true
+chroot "$R" /sbin/apk --initdb --keys-dir /etc/apk/keys --repositories-file /etc/apk/repositories add \
   alpine-base apk-tools bash busybox-openrc \
-  xorg-server xf86-video-vesa xf86-input-libinput xinit openbox tint2 pcmanfm xterm dbus \
-  mesa-dri-gallium font-dejavu \
-  util-linux e2fsprogs grub-bios openssl dialog fltk
+  xorg-server xf86-video-vesa xf86-input-libinput xinit xauth openbox tint2 pcmanfm xterm dbus \
+  mesa-dri-gallium font-dejavu xkeyboard-config \
+  util-linux e2fsprogs grub grub-bios openssl dialog fltk
+cp -an "$R/var/cache/apk/." "$WORK/apk-cache/" 2>/dev/null || true
 mkdir -p "$R"/{dev,proc,sys,run,tmp,root,home,boot/grub,etc/init.d,etc/network,var/log,var/tmp,usr/bin,usr/sbin,opt/bluehat,usr/share/bluehat}
 rsync -a "$ROOT/rootfs/" "$R/"
 chmod 1777 "$R/tmp" "$R/var/tmp"
