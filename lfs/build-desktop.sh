@@ -31,5 +31,6 @@ for mountpoint in dev proc sys run; do
 done
 sudo mkdir -p "$LFS/sources"
 sudo mount --bind "$BLFS_CACHE" "$LFS/sources"
+sudo rm -f "$LFS/etc/resolv.conf"
 sudo cp -L /etc/resolv.conf "$LFS/etc/resolv.conf"
 sudo chroot "$LFS" /usr/bin/env JOBS="$JOBS" /bin/bash /tmp/bluehat/build-desktop-in-chroot.sh
