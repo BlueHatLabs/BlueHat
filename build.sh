@@ -114,9 +114,10 @@ EOF
 cat > "$R/root/.profile" <<'EOF'
 . /etc/profile
 clear 2>/dev/null
-cat /etc/issue
 bluehat-ui banner 2>/dev/null || cat /etc/issue
-echo "Welcome to BlueHat Linux. Type help or bluehat-install."
+echo
+printf "\033[1;37m  Welcome to BlueHat Linux. Type help or bluehat-install.\033[0m\n"
+echo
 EOF
 cat > "$R/usr/bin/help" <<'EOF'
 #!/bin/ash

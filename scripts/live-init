@@ -9,11 +9,8 @@ mount -t devpts devpts /dev/pts
 mount -t tmpfs -o mode=1777,nosuid,nodev tmpfs /tmp
 [ -x /sbin/mdev ] && { echo /sbin/mdev > /proc/sys/kernel/hotplug 2>/dev/null; mdev -s; }
 hostname BlueHat
-clear 2>/dev/null
-bluehat-ui banner 2>/dev/null || cat /etc/issue
-echo
-printf "\033[1;32m  Live environment ready. No disk has been modified.\033[0m\\n"
-printf "\033[1;37m  Run help or bluehat-install to begin.\033[0m\\n"
+printf "\033[1;32m  Live environment ready. No disk has been modified.\033[0m\n"
+printf "\033[1;37m  Run help or bluehat-install to begin.\033[0m\n"
 echo
 while true; do
   /bin/ash -l
