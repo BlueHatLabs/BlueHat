@@ -10,7 +10,7 @@ make REV=systemd Config.in
 
 wanted=(twm mesa xorg-server fltk openbox xterm xinit dosfstools gtk3 libexif vala imlib2 cairo pango startup-notification cmake llvm libpng libjpeg-turbo freetype fontconfig)
 {
-  printf '%s\n' 'optDependency=2' 'MAIL_SERVER=sendmail' 'SUDO=n' 'LANGUAGE=en_US.UTF-8' 'WRAP_INSTALL=n' 'DEL_LA_FILES=y' 'STATS=n'
+  printf '%s\n' 'optDependency=1' 'MAIL_SERVER=sendmail' 'SUDO=n' 'LANGUAGE=en_US.UTF-8' 'WRAP_INSTALL=n' 'DEL_LA_FILES=y' 'STATS=n'
   for package in "${wanted[@]}"; do
     symbol="$(awk -v wanted="$package" '$1 == "config" && $2 ~ /^CONFIG_/ { name=substr($2,8); if (tolower(name) == tolower(wanted)) { print name; exit } }' Config.in)"
     if [[ -z "$symbol" ]]; then
@@ -21,10 +21,22 @@ wanted=(twm mesa xorg-server fltk openbox xterm xinit dosfstools gtk3 libexif va
   done
 } > configuration
 
-printf '%s\n' yes | make REV=systemd book.xml
+printf '%s\n' yes | printf '%s\n' yes | make REV=systemd book.xml
 test -s book.xml
 test -d scripts
 test "$(find scripts -maxdepth 1 -type f | wc -l)" -gt 0
+mesa_script="$(find scripts -maxdepth 1 -type f -iname '*mesa*' -print -quit)"
+if [[ -z "$mesa_script" ]]; then
+  echo "[BlueHat] BLFS Mesa build script was not generated" >&2
+  exit 1
+fi
+sed -i \
+  -e 's/-D platforms=x11,wayland/-D platforms=x11/' \
+  -e 's/-D gallium-drivers=auto/-D gallium-drivers=radeonsi,llvmpipe/' \
+  -e 's/-D vulkan-drivers=auto/-D vulkan-drivers=/' \
+  -e 's/-D video-codecs=all/-D video-codecs=none/' \
+  "$mesa_script"
+grep -q 'gallium-drivers=radeonsi,llvmpipe' "$mesa_script"
 
 mkdir -p work-bluehat-desktop
 cd work-bluehat-desktop
