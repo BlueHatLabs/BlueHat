@@ -1,0 +1,8 @@
+[Desktop Entry]
+Type=Application
+Name=BlueHat Installer
+Comment=Install BlueHat Linux
+Exec=xterm -T "BlueHat Installer" -e /usr/sbin/bluehat-install
+Icon=system-installer
+Terminal=false
+Categories=System;

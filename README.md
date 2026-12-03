@@ -4,15 +4,15 @@ BlueHat is an independent, minimal x86_64 Linux distribution built from source. 
 
 ## Goals
 
-- No desktop environment or graphical stack
-- Linux kernel + statically linked BusyBox userland
+- Alpine musl userspace with APK package management
+- Xorg desktop with Openbox, Tint2, PCManFM and XTerm
 - Native C++ terminal utility, colored installer UI and BlueHat logo
 - Minimal userspace, with no Debian/Ubuntu runtime dependency
 - BIOS boot on x86_64 PCs and virtual machines
 - Install to an ext4 partition and boot from disk
-- Keep the ISO below 100 MiB
+- Desktop Live environment with a terminal emulator
 
-Ubuntu 24.04 is used only as a GitHub Actions build host. The generated BlueHat root filesystem is assembled independently from the Linux kernel and BusyBox sources.
+Ubuntu 24.04 is used only as a GitHub Actions build host. The generated BlueHat root filesystem starts from the official Alpine minirootfs and installs desktop and system packages from Alpine repositories using APK. The kernel is built separately from upstream Linux sources.
 
 ## Build
 
@@ -34,11 +34,11 @@ The default build uses 32 parallel jobs (a job limit, not a 32-core guarantee). 
 
 ## Build in GitHub Actions
 
-Push to `main` or run **Build BlueHat ISO** manually from the Actions tab. The workflow uploads `bluehat-x86_64-iso` as a downloadable artifact and fails if the ISO is 100 MiB or larger. A new build automatically cancels an older run in the same branch concurrency group.
+Push to `main` or run **Build BlueHat ISO** manually from the Actions tab. The workflow uploads `bluehat-x86_64-iso` as a downloadable artifact and does not impose a 100 MiB size cap. A new build automatically cancels an older run in the same branch concurrency group.
 
 ## Boot and install
 
-The current image targets legacy BIOS/CSM boot. It includes a live shell and a menu-driven installer based on the lightweight ncurses `dialog` interface (not a graphical desktop or mouse-driven installer).
+The current image targets legacy BIOS/CSM boot. It boots an Xorg session with Openbox, Tint2, PCManFM and XTerm. The existing installer remains a text-mode dialog wizard launched from an XTerm desktop shortcut; a fully native graphical installer remains future work.
 
 1. Boot the ISO in a VM or from USB.
 2. Run `bluehat-install` from the live root shell.
@@ -86,7 +86,7 @@ Do not select a physical host disk in the installer. The virtual disk is disposa
 
 ## Current limitations
 
-This is an early bring-up release, not a feature-complete general-purpose distribution. The installer is BIOS/MBR-only; UEFI, Wi-Fi firmware, package management, non-root account creation, localization, and a hardened default security policy are not implemented yet. The installer UI is a text-mode menu, not a graphical environment. Hardware support depends on the kernel configuration. The ISO size check in CI is authoritative; if the build exceeds the target, reduce the kernel configuration or initramfs contents rather than silently publishing an oversized image.
+This is an early bring-up release, not a feature-complete general-purpose distribution. The installer is BIOS/MBR-only; UEFI, Wi-Fi firmware, package management, non-root account creation, localization, and a hardened default security policy are not implemented yet. The native graphical installer, UEFI support and non-root account workflow remain future work. Hardware support depends on the kernel configuration. The ISO size check in CI is authoritative; if the build exceeds the target, reduce the kernel configuration or initramfs contents rather than silently publishing an oversized image.
 
 ## Project layout
 

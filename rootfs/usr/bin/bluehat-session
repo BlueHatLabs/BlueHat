@@ -1,0 +1,4 @@
+#!/bin/sh
+export DISPLAY=:0
+tint2 &
+openbox-session

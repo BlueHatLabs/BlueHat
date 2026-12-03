@@ -57,10 +57,6 @@ jobs:
           test -s dist/bluehat-x86_64.iso
           size=$(stat -c '%s' dist/bluehat-x86_64.iso)
           echo "ISO size: $size bytes"
-          test "$size" -lt 104857600 || {
-            echo "::error::BlueHat ISO exceeds the 100 MiB target."
-            exit 1
-          }
 
       - name: Boot smoke test (QEMU)
         shell: bash
