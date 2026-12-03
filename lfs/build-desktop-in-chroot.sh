@@ -21,7 +21,7 @@ wanted=(twm mesa xorg-server fltk openbox xterm xinit dosfstools gtk3 libexif va
   done
 } > configuration
 
-printf "yes\\n" | make REV=systemd book.xml
+printf '%s\n' yes | make REV=systemd book.xml
 test -s book.xml
 test -d scripts
 test "$(find scripts -maxdepth 1 -type f | wc -l)" -gt 0
