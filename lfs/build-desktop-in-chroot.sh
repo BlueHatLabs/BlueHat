@@ -8,9 +8,9 @@ export LC_ALL=C
 cd /blfs_root
 make REV=systemd "$PWD/Config.in"
 
-wanted=(mesa xorg-server xorg-libinput fltk xinit sudo libpng libjpeg-turbo freetype fontconfig)
+wanted=(mesa xorg-server xorg-libinput fltk xinit sudo llvm libepoxy libpng libjpeg-turbo freetype fontconfig)
 {
-  printf '%s\n' 'optDependency=2' 'MAIL_SERVER=sendmail' 'SUDO=n' 'LANGUAGE=en_US.UTF-8' 'WRAP_INSTALL=n' 'DEL_LA_FILES=y' 'STATS=n'
+  printf '%s\n' 'optDependency=1' 'MAIL_SERVER=sendmail' 'SUDO=n' 'LANGUAGE=en_US.UTF-8' 'WRAP_INSTALL=n' 'DEL_LA_FILES=y' 'STATS=n'
   for package in "\${wanted[@]}"; do
     symbol="$(awk -v wanted="$package" 'function norm(s) { gsub(/[^[:alnum:]]/, "", s); return tolower(s) } $1 == "config" && $2 ~ /^CONFIG_/ { name=substr($2,8); if (norm(name) == norm(wanted)) { print name; exit } }' Config.in)"
     if [[ -z "$symbol" ]]; then
@@ -38,6 +38,15 @@ sed -i \
   -e 's/-D video-codecs=all/-D video-codecs=all_free/' \
   "$mesa_script"
 grep -q 'gallium-drivers=radeonsi' "$mesa_script"
+llvm_script="$(find scripts -maxdepth 1 -type f -iname '*llvm*' -print -quit)"
+if [[ -z "$llvm_script" ]]; then
+  echo "[BlueHat] LLVM build script was not generated" >&2
+  exit 1
+fi
+sed -i \
+  -e 's/-D LLVM_ENABLE_PROJECTS=clang/-D LLVM_ENABLE_PROJECTS=/' \
+  -e 's/-D LLVM_ENABLE_RUNTIMES=compiler-rt/-D LLVM_ENABLE_RUNTIMES=/' \
+  "$llvm_script"
 
 mkdir -p work-bluehat-desktop
 cd work-bluehat-desktop
@@ -108,6 +117,10 @@ for binary in gcc g++ cc c++ cpp make cmake ninja meson bison yacc flex lex perl
   rm -f "/usr/bin/$binary" "/usr/sbin/$binary"
 done
 rm -rf /usr/lib/python* /usr/lib/perl5 /usr/share/perl5 /usr/share/bash-completion
+rm -f /usr/bin/clang* /usr/bin/llvm-* /usr/bin/llc /usr/bin/lli /usr/bin/opt /usr/bin/amdgpu-arch
+rm -rf /usr/include/llvm /usr/include/llvm-c /usr/include/clang /usr/include/clang-c
+rm -rf /usr/lib/cmake/llvm /usr/lib/cmake/clang /usr/lib/llvm /usr/share/clang /usr/share/scan-build
+rm -f /usr/lib/libclang*.so* /usr/lib/libLTO*.so* /usr/lib/libRemarks*.so*
 find /usr/share/locale -mindepth 1 -maxdepth 1 -type d ! -name en_US ! -name C -exec rm -rf {} + 2>/dev/null || true
 rm -rf /var/cache/* /root/.cache /tmp/* /sources/bluehat-src
 ldconfig
