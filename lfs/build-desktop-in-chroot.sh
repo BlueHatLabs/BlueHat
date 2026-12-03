@@ -37,7 +37,7 @@ sed -i \
   -e 's/-D vulkan-drivers=auto/-D vulkan-drivers=/' \
   -e 's/-D video-codecs=all/-D video-codecs=all_free/' \
   "$mesa_script"
-grep -q 'gallium-drivers=radeonsi' "$mesa_script"
+grep -q 'gallium-drivers=radeonsi,softpipe' "$mesa_script"
 llvm_script="$(find scripts -maxdepth 1 -type f -iname '*llvm*' -print -quit)"
 if [[ -z "$llvm_script" ]]; then
   echo "[BlueHat] LLVM build script was not generated" >&2
