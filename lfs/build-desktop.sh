@@ -2,7 +2,7 @@
 set -Eeuo pipefail
 ROOT="$(cd "$(dirname "$0")/.." && pwd)"
 LFS=/mnt/lfs
-JOBS="\${JOBS:-2}"
+JOBS="${JOBS:-2}"
 BLFS_CACHE="$ROOT/.cache/blfs/sources"
 mkdir -p "$BLFS_CACHE"
 
