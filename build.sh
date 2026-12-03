@@ -137,6 +137,10 @@ for bin in /usr/sbin/grub-install /usr/bin/grub-mkimage /usr/bin/grub-probe /usr
 done
 [[ -d /usr/lib/grub ]] && cp -a /usr/lib/grub "$R/usr/lib/"
 [[ -d /usr/share/grub ]] && cp -a /usr/share/grub "$R/usr/share/"
+mkdir -p "$R/usr/share/terminfo/l"
+for terminfo in /lib/terminfo/l/linux /usr/lib/terminfo/l/linux /usr/share/terminfo/l/linux; do
+  if [[ -f "$terminfo" ]]; then install -D -m 0644 "$terminfo" "$R/usr/share/terminfo/l/linux"; break; fi
+done
 mkdir -p "$R/lib" "$R/lib64" "$R/usr/lib"
 for bin in "$R"/usr/sbin/grub-install "$R"/usr/bin/grub-* "$R"/usr/sbin/mkfs.ext4 "$R"/usr/sbin/mke2fs "$R"/usr/sbin/sfdisk "$R"/usr/sbin/blkid "$R"/usr/bin/blkid; do
   [[ -x "$bin" ]] || continue
