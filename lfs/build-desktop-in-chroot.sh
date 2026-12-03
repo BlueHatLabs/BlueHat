@@ -31,9 +31,9 @@ cd work-bluehat-desktop
 ../gen-makefile.sh
 make -j1
 
-cd /tmp/bluehat
-mkdir -p sources
-cd sources
+cd /sources
+mkdir -p bluehat-src
+cd bluehat-src
 
 fetch_lxde() {
   local name="$1" version="$2" sum="$3"
@@ -70,8 +70,8 @@ make
 make install
 cd ..
 
-wget --https-only --timeout=45 --tries=5 -O tint2-17.0.1.tar.gz "https://gitlab.com/o9000/tint2/-/archive/17.0.1/tint2-17.0.1.tar.gz"
-tar -xzf tint2-17.0.1.tar.gz
+wget --https-only --timeout=45 --tries=5 -O /sources/tint2-17.0.1.tar.gz "https://gitlab.com/o9000/tint2/-/archive/17.0.1/tint2-17.0.1.tar.gz"
+tar -xzf /sources/tint2-17.0.1.tar.gz
 cmake -S tint2-17.0.1 -B tint2-17.0.1/build -DCMAKE_BUILD_TYPE=Release -DCMAKE_INSTALL_PREFIX=/usr
 cmake --build tint2-17.0.1/build --parallel "$JOBS"
 cmake --install tint2-17.0.1/build
