@@ -43,7 +43,7 @@ jobs:
             wget ca-certificates xz-utils gzip bzip2 patch perl file bc flex \
             libncurses-dev libelf-dev libssl-dev rsync cpio coreutils \
             e2fsprogs util-linux grub-common grub-pc-bin grub-efi-amd64-bin \
-            xorriso mtools busybox-static qemu-system-x86 squashfs-tools
+            xorriso mtools busybox-static qemu-system-x86 squashfs-tools fonts-dejavu-core
 
       - name: Restore LFS source archive cache
         uses: actions/cache/restore@v4
