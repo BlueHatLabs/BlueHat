@@ -1,8 +1,8 @@
 #!/usr/bin/env bash
 set -Eeuo pipefail
-ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
+ROOT="$(cd "$(dirname "$0")/.." && pwd)"
 LFS=/mnt/lfs
-JOBS="${JOBS:-2}"
+JOBS="\${JOBS:-2}"
 BLFS_CACHE="$ROOT/.cache/blfs/sources"
 mkdir -p "$BLFS_CACHE"
 
@@ -13,8 +13,8 @@ fi
 
 sudo install -D -m 0755 "$ROOT/lfs/build-desktop-in-chroot.sh" "$LFS/tmp/bluehat/build-desktop-in-chroot.sh"
 sudo install -D -m 0644 "$ROOT/src/bluehat-installer.cpp" "$LFS/tmp/bluehat/bluehat-installer.cpp"
+sudo install -D -m 0644 "$ROOT/src/bluehat-home.cpp" "$LFS/tmp/bluehat/bluehat-home.cpp"
 sudo install -D -m 0755 "$ROOT/rootfs/usr/bin/bluehat-session" "$LFS/usr/bin/bluehat-session"
-sudo install -D -m 0644 "$ROOT/rootfs/usr/share/applications/bluehat-installer.desktop" "$LFS/usr/share/applications/bluehat-installer.desktop"
 sudo install -D -m 0644 "$ROOT/blUE.png" "$LFS/usr/share/bluehat/blUE.png"
 
 cleanup() {
