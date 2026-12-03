@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 set -Eeuo pipefail
-JOBS="\${JOBS:-2}"
+JOBS="${JOBS:-2}"
 export MAKEFLAGS="-j$JOBS"
 export LANG=C
 export LC_ALL=C
@@ -11,7 +11,7 @@ make REV=systemd "$PWD/Config.in"
 wanted=(mesa xorg-server xorg-libinput fltk xinit sudo llvm libepoxy libpng libjpeg-turbo freetype fontconfig)
 {
   printf '%s\n' 'optDependency=1' 'MAIL_SERVER=sendmail' 'SUDO=n' 'LANGUAGE=en_US.UTF-8' 'WRAP_INSTALL=n' 'DEL_LA_FILES=y' 'STATS=n'
-  for package in "\${wanted[@]}"; do
+  for package in "${wanted[@]}"; do
     symbol="$(awk -v wanted="$package" 'function norm(s) { gsub(/[^[:alnum:]]/, "", s); return tolower(s) } $1 == "config" && $2 ~ /^CONFIG_/ { name=substr($2,8); if (norm(name) == norm(wanted)) { print name; exit } }' Config.in)"
     if [[ -z "$symbol" ]]; then
       echo "[BlueHat] BLFS package symbol not found: $package" >&2
@@ -33,14 +33,14 @@ fi
 sed -i \
   -e 's/-D platforms=auto/-D platforms=x11/' \
   -e 's/-D platforms=x11,wayland/-D platforms=x11/' \
-  -e 's/-D gallium-drivers=auto/-D gallium-drivers=radeonsi/' \
+  -e 's/-D gallium-drivers=auto/-D gallium-drivers=radeonsi,softpipe/' \
   -e 's/-D vulkan-drivers=auto/-D vulkan-drivers=/' \
   -e 's/-D video-codecs=all/-D video-codecs=all_free/' \
   "$mesa_script"
 grep -q 'gallium-drivers=radeonsi,softpipe' "$mesa_script"
 llvm_script="$(find scripts -maxdepth 1 -type f -iname '*llvm*' -print -quit)"
 if [[ -z "$llvm_script" ]]; then
-  echo "[BlueHat] LLVM build script was not generated" >&2
+  echo "[BlueHat] BLFS LLVM build script was not generated" >&2
   exit 1
 fi
 sed -i \
