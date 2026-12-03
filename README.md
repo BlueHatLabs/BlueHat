@@ -6,6 +6,7 @@ BlueHat is an independent, minimal x86_64 Linux distribution built from source. 
 
 - No desktop environment or graphical stack
 - Linux kernel + statically linked BusyBox userland
+- Native C++ terminal utility, colored installer UI and BlueHat logo
 - Minimal userspace, with no Debian/Ubuntu runtime dependency
 - BIOS boot on x86_64 PCs and virtual machines
 - Install to an ext4 partition and boot from disk
@@ -19,17 +20,17 @@ On Ubuntu 24.04, install the build dependencies:
 
 ```sh
 sudo apt-get update
-sudo apt-get install -y build-essential bc bison flex libelf-dev libssl-dev libncurses-dev cpio xz-utils gzip wget ca-certificates rsync file e2fsprogs fdisk util-linux grub-common grub-pc-bin xorriso mtools dialog openssl
+sudo apt-get install -y build-essential bc bison flex libelf-dev libssl-dev libncurses-dev python3-pil cpio xz-utils gzip wget ca-certificates rsync file e2fsprogs fdisk util-linux grub-common grub-pc-bin xorriso mtools dialog openssl
 ```
 
 Then run:
 
 ```sh
 chmod +x build.sh
-sudo env JOBS=16 ./build.sh
+sudo env JOBS=32 ./build.sh
 ```
 
-The default build parallelism is 16 jobs. Override it with `JOBS=24` or another value if your machine has enough memory. The ISO is written to `dist/bluehat-x86_64.iso`. Kernel and BusyBox source archives are cached in `.build/src`.
+The default build uses 32 parallel jobs (a job limit, not a 32-core guarantee). Kernel and BusyBox source trees and object files remain in `.build/`; GitHub Actions restores and saves them between successful builds so unchanged components are reused. The ISO is written to `dist/bluehat-x86_64.iso`.
 
 ## Build in GitHub Actions
 

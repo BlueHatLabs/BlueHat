@@ -6,18 +6,18 @@ WORK="${WORK_DIR:-$ROOT/.build}"
 DIST="$ROOT/dist"
 KERNEL_VERSION="${KERNEL_VERSION:-6.12.58}"
 BUSYBOX_VERSION="${BUSYBOX_VERSION:-1.37.0}"
-JOBS="${JOBS:-$(nproc)}"
+JOBS="${JOBS:-32}"
 
 if [[ "$EUID" -ne 0 ]]; then
   echo "Run with sudo: sudo ./build.sh" >&2
   exit 1
 fi
 
-for cmd in make gcc bc bison flex xz cpio gzip wget rsync xorriso grub-mkrescue ldd; do
+for cmd in make gcc g++ bc bison flex xz cpio gzip wget rsync xorriso grub-mkrescue ldd python3; do
   command -v "$cmd" >/dev/null 2>&1 || { echo "Missing build dependency: $cmd" >&2; exit 1; }
 done
 
-mkdir -p "$WORK/src" "$WORK/rootfs" "$WORK/initramfs" "$DIST"
+mkdir -p "$WORK/src" "$WORK/rootfs" "$WORK/initramfs" "$DIST" "$WORK/ui"
 rm -rf "$WORK/rootfs" "$WORK/initramfs"
 mkdir -p "$WORK/rootfs" "$WORK/initramfs"
 
@@ -36,10 +36,10 @@ fi
 KERNEL_SRC="$WORK/src/linux-$KERNEL_VERSION"
 KERNEL_BUILD="$WORK/kernel-build"
 mkdir -p "$KERNEL_BUILD"
-make -C "$KERNEL_SRC" O="$KERNEL_BUILD" x86_64_defconfig
+if [[ ! -s "$KERNEL_BUILD/.config" ]]; then make -C "$KERNEL_SRC" O="$KERNEL_BUILD" x86_64_defconfig; fi
 "$KERNEL_SRC/scripts/kconfig/merge_config.sh" -m -O "$KERNEL_BUILD" "$KERNEL_BUILD/.config" "$ROOT/config/kernel.fragment"
 "$KERNEL_SRC/scripts/config" --file "$KERNEL_BUILD/.config" \
-  --enable PRINTK --enable TTY --enable SERIAL_8250 --enable SERIAL_8250_CONSOLE \
+  --enable PRINTK --enable TTY --enable EARLY_PRINTK --enable SERIAL_8250 --enable SERIAL_8250_CONSOLE \
   --enable DEVTMPFS --enable DEVTMPFS_MOUNT --enable PROC_FS --enable SYSFS --enable TMPFS \
   --enable EXT4_FS --enable MSDOS_PARTITION --enable EFI_PARTITION \
   --enable PCI --enable BLOCK --enable SCSI --enable BLK_DEV_SD --enable ATA --enable SATA_AHCI \
@@ -60,7 +60,7 @@ if [[ ! -d "$WORK/src/busybox-$BUSYBOX_VERSION" ]]; then
   tar -C "$WORK/src" -xf "$WORK/src/busybox-$BUSYBOX_VERSION.tar.bz2"
 fi
 BUSYBOX_SRC="$WORK/src/busybox-$BUSYBOX_VERSION"
-make -C "$BUSYBOX_SRC" defconfig
+if [[ ! -s "$BUSYBOX_SRC/.config" ]]; then make -C "$BUSYBOX_SRC" defconfig; fi
 sed -i \
   -e 's/^# CONFIG_STATIC is not set/CONFIG_STATIC=y/' \
   -e 's/^CONFIG_TC=y/# CONFIG_TC is not set/' \
@@ -69,7 +69,7 @@ make -C "$BUSYBOX_SRC" oldconfig </dev/null
 make -C "$BUSYBOX_SRC" -j"$JOBS"
 make -C "$BUSYBOX_SRC" CONFIG_PREFIX="$R" install
 
-mkdir -p "$R"/{dev,proc,sys,run,tmp,root,home,boot/grub,etc/init.d,etc/network,var/log,var/tmp,usr/bin,usr/sbin,opt/bluehat}
+mkdir -p "$R"/{dev,proc,sys,run,tmp,root,home,boot/grub,etc/init.d,etc/network,var/log,var/tmp,usr/bin,usr/sbin,opt/bluehat,usr/share/bluehat}
 rsync -a "$ROOT/rootfs/" "$R/"
 chmod 1777 "$R/tmp" "$R/var/tmp"
 ln -sfn /bin/ash "$R/bin/sh"
@@ -79,6 +79,10 @@ cat > "$R/etc/profile" <<'EOF'
 export PATH=/bin:/sbin:/usr/bin:/usr/sbin
 export HOME=/root
 export TERM=${TERM:-linux}
+export TERMINFO=/usr/share/terminfo
+export CLICOLOR=1
+export FORCE_COLOR=1
+export PS1='\[\033[1;36m\]bluehat\[\033[0;37m\]:\[\033[1;34m\]\w\[\033[0m\]# '
 umask 022
 EOF
 cat > "$R/etc/issue" <<'EOF'
@@ -111,7 +115,8 @@ cat > "$R/root/.profile" <<'EOF'
 . /etc/profile
 clear 2>/dev/null
 cat /etc/issue
-echo "Type 'help' for commands or 'bluehat-install' to install to a disk."
+bluehat-ui banner 2>/dev/null || cat /etc/issue
+echo "Welcome to BlueHat Linux. Type help or bluehat-install."
 EOF
 cat > "$R/usr/bin/help" <<'EOF'
 #!/bin/ash
@@ -131,18 +136,48 @@ EOF
 chmod 0755 "$R/usr/bin/help"
 chmod 0755 "$R/etc/init.d/rcS"
 
+echo "[BlueHat] Building native C++ interface"
+g++ -std=c++17 -Os -pipe -static -s "$ROOT/src/bluehat-ui.cpp" -o "$WORK/ui/bluehat-ui"
+install -D -m 0755 "$WORK/ui/bluehat-ui" "$R/usr/bin/bluehat-ui"
+install -D -m 0644 "$ROOT/blUE.png" "$R/usr/share/bluehat/blUE.png"
+python3 "$ROOT/scripts/logo-to-ansi.py" "$ROOT/blUE.png" "$WORK/ui/logo.ans"
+install -D -m 0644 "$WORK/ui/logo.ans" "$R/usr/share/bluehat/logo.ans"
+cat > "$R/etc/dialogrc" <<'EOF'
+use_colors = ON
+screen_color = (WHITE,BLUE,ON)
+shadow_color = (BLACK,BLACK,OFF)
+dialog_color = (WHITE,BLUE,ON)
+title_color = (YELLOW,BLUE,ON)
+border_color = (CYAN,BLUE,ON)
+button_active_color = (BLACK,CYAN,ON)
+button_inactive_color = (WHITE,BLUE,OFF)
+button_key_active_color = (YELLOW,CYAN,ON)
+button_key_inactive_color = (YELLOW,BLUE,ON)
+inputbox_color = (WHITE,BLACK,OFF)
+inputbox_border_color = (CYAN,BLACK,ON)
+menubox_color = (WHITE,BLUE,ON)
+menubox_border_color = (CYAN,BLUE,ON)
+item_color = (WHITE,BLUE,OFF)
+item_selected_color = (BLACK,CYAN,ON)
+tag_color = (YELLOW,BLUE,ON)
+tag_selected_color = (BLACK,CYAN,ON)
+EOF
+
 echo "[BlueHat] Preparing installer tools"
-for bin in /usr/sbin/grub-install /usr/bin/grub-mkimage /usr/bin/grub-probe /usr/bin/grub-bios-setup /usr/bin/grub-mkrelpath /usr/bin/grub-file /usr/sbin/mkfs.ext4 /usr/sbin/mke2fs /usr/sbin/sfdisk /usr/sbin/blkid /usr/bin/blkid; do
+for bin in /usr/bin/dialog /usr/bin/openssl /usr/sbin/grub-install /usr/bin/grub-mkimage /usr/bin/grub-probe /usr/bin/grub-bios-setup /usr/bin/grub-mkrelpath /usr/bin/grub-file /usr/sbin/mkfs.ext4 /usr/sbin/mke2fs /usr/sbin/sfdisk /usr/sbin/blkid /usr/bin/blkid; do
   if [[ -x "$bin" ]]; then install -D -m 0755 "$bin" "$R$bin"; fi
 done
 [[ -d /usr/lib/grub ]] && cp -a /usr/lib/grub "$R/usr/lib/"
+[[ -d /usr/lib/ssl ]] && cp -a /usr/lib/ssl "$R/usr/lib/"
+[[ -d /etc/ssl ]] && cp -a /etc/ssl "$R/etc/"
+if [[ -d /usr/lib/x86_64-linux-gnu/ossl-modules ]]; then mkdir -p "$R/usr/lib/x86_64-linux-gnu"; cp -a /usr/lib/x86_64-linux-gnu/ossl-modules "$R/usr/lib/x86_64-linux-gnu/"; fi
 [[ -d /usr/share/grub ]] && cp -a /usr/share/grub "$R/usr/share/"
 mkdir -p "$R/usr/share/terminfo/l"
 for terminfo in /lib/terminfo/l/linux /usr/lib/terminfo/l/linux /usr/share/terminfo/l/linux; do
   if [[ -f "$terminfo" ]]; then install -D -m 0644 "$terminfo" "$R/usr/share/terminfo/l/linux"; break; fi
 done
 mkdir -p "$R/lib" "$R/lib64" "$R/usr/lib"
-for bin in "$R"/usr/sbin/grub-install "$R"/usr/bin/grub-* "$R"/usr/sbin/mkfs.ext4 "$R"/usr/sbin/mke2fs "$R"/usr/sbin/sfdisk "$R"/usr/sbin/blkid "$R"/usr/bin/blkid; do
+for bin in "$R"/usr/bin/dialog "$R"/usr/bin/openssl "$R"/usr/sbin/grub-install "$R"/usr/bin/grub-* "$R"/usr/sbin/mkfs.ext4 "$R"/usr/sbin/mke2fs "$R"/usr/sbin/sfdisk "$R"/usr/sbin/blkid "$R"/usr/bin/blkid; do
   [[ -x "$bin" ]] || continue
   while IFS= read -r lib; do
     [[ -f "$lib" ]] || continue
@@ -183,12 +218,12 @@ set timeout=5
 set default=0
 
 menuentry "BlueHat Linux (Live)" {
-    linux /boot/vmlinuz console=tty0 console=ttyS0,115200n8 loglevel=3
+    linux /boot/vmlinuz quiet loglevel=0 earlyprintk=vga,keep console=tty0 console=ttyS0,115200n8 vt.global_cursor_default=0
     initrd /boot/bluehat-initramfs.cpio.gz
 }
 
 menuentry "BlueHat Linux (Live, safe console)" {
-    linux /boot/vmlinuz nomodeset console=tty0
+    linux /boot/vmlinuz nomodeset quiet loglevel=0 earlyprintk=vga,keep console=tty0 vt.global_cursor_default=0
     initrd /boot/bluehat-initramfs.cpio.gz
 }
 EOF

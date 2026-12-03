@@ -30,15 +30,27 @@ jobs:
         run: |
           sudo apt-get update
           sudo apt-get install -y --no-install-recommends \
-            build-essential bc bison flex libelf-dev libssl-dev libncurses-dev \
+            build-essential bc bison flex libelf-dev libssl-dev libncurses-dev python3-pil \
             cpio xz-utils gzip wget ca-certificates rsync file \
             e2fsprogs fdisk util-linux grub-common grub-pc-bin xorriso mtools dialog openssl \
             qemu-system-x86
 
+      - name: Restore source and compiler cache
+        uses: actions/cache@v4
+        with:
+          path: |
+            .build/src
+            .build/kernel-build
+            .build/ui
+          key: bluehat-x86_64-linux-6.12.58-busybox-1.37.0-${{ hashFiles('config/kernel.fragment') }}-${{ github.sha }}
+          restore-keys: |
+            bluehat-x86_64-linux-6.12.58-busybox-1.37.0-${{ hashFiles('config/kernel.fragment') }}-
+            bluehat-x86_64-linux-6.12.58-busybox-1.37.0-
+
       - name: Build BlueHat
         run: |
           chmod +x build.sh
-          sudo -E env JOBS=16 ./build.sh
+          sudo -E env JOBS=32 ./build.sh
 
       - name: Verify ISO size
         run: |
