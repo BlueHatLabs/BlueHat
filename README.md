@@ -1,41 +1,35 @@
 # BlueHat Linux
 
-BlueHat is migrating from Alpine Linux to a source-built Linux From Scratch
-13.1-systemd base for x86_64.
+BlueHat is a lightweight Linux distribution built from Linux From Scratch
+13.1-systemd. It boots directly into a small graphical control screen and
+includes a graphical disk installer.
 
-## Target system
+## Desktop
 
-- Linux From Scratch 13.1-systemd base
-- BLFS 13.1-systemd graphical stack
-- Xorg, Mesa, Openbox, Tint2, PCManFM and xterm
-- FLTK-based BlueHat graphical installer
-- systemd init and ext4 root filesystem
-- GRUB bootable live ISO
-- BlueHat C++ console branding
-- No package manager in the installed OS
+The graphical session is a compact FLTK application running on Xorg. It
+provides installation, system information, restart, and shutdown controls.
+There is no terminal-based desktop session, heavyweight desktop environment,
+or package manager in the installed image.
 
-APT is used only by the temporary Ubuntu GitHub Actions runner to install build
-dependencies. It is not copied into the BlueHat root filesystem. The BLFS tool
-is used only during the source build and is not a package manager.
+## Image size
+
+The ISO uses one XZ-compressed SquashFS root filesystem. The live initramfs
+mounts it read-only and creates a temporary writable overlay. The installer
+copies that mounted root into an ext4 installation target, so the ISO does
+not carry a second copy of the root filesystem.
+
+The GitHub Actions build enforces a strict 400 MiB ISO ceiling and reports the
+measured size. A build that exceeds the limit is rejected rather than
+published.
 
 ## Build
 
-On a supported Ubuntu host with the dependencies from
-.github/workflows/build-iso.yml:
+Run on Ubuntu 24.04 with the dependencies in .github/workflows/build-iso.yml:
 
     JOBS=2 ./build.sh
 
-The pipeline builds LFS, enables the BLFS 13.1 source-build tool, resolves and
-builds the graphical dependency chain, builds PCManFM and Tint2 from their
-upstream release sources, compiles the FLTK installer, then creates the live
-root filesystem and ISO. LFS and BLFS source archives are cached under
-.cache/lfs/sources and .cache/blfs/sources.
+The workflow caches downloaded LFS/BLFS source archives, verifies official
+LFS checksums, builds the target from source, creates the ISO, and runs a QEMU
+boot smoke test.
 
-The output is dist/bluehat-x86_64.iso. The ISO contains both the live root
-filesystem image and a compressed installation payload used by the installer.
-
-## Verification status
-
-The desktop build stage is now wired into the main build pipeline. Its first
-full GitHub Actions run must pass the desktop build, ISO verification, and
-QEMU boot checks before this migration can be called complete.
+The resulting artifact is named bluehat-lfs-x86_64-iso.
