@@ -31,9 +31,10 @@ while IFS= read -r url || [[ -n "$url" ]]; do
   case "$url" in \#*) continue ;; esac
   name="${url##*/}"
   [[ -n "$name" ]] || continue
-  case "$name" in
-    lfs-bootscripts-*) url="https://www.linuxfromscratch.org/lfs/downloads/development/$name" ;;
-  esac
+  if ! grep -Fq "  $name" "$CACHE_DIR/md5sums"; then
+    echo "[BlueHat] Skipping $name (not part of the systemd checksum manifest)"
+    continue
+  fi
   fetch "$url" "$CACHE_DIR/$name"
 done < "$LIST"
 
