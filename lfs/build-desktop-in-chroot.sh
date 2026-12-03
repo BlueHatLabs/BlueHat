@@ -47,6 +47,7 @@ make -j1
 g++ -std=c++17 -Os -pipe -s /tmp/bluehat/bluehat-installer.cpp -o /usr/bin/bluehat-installer $(fltk-config --cxxflags --ldflags --use-images)
 g++ -std=c++17 -Os -pipe -s /tmp/bluehat/bluehat-home.cpp -o /usr/bin/bluehat-home $(fltk-config --cxxflags --ldflags)
 chmod 0755 /usr/bin/bluehat-installer /usr/bin/bluehat-home
+fc-cache -f /usr/share/fonts/dejavu
 ldconfig
 
 for group in video input render; do
@@ -62,7 +63,7 @@ mkdir -p /etc/sudoers.d /etc/systemd/system/getty@tty1.service.d
 if ! grep -qE '^[[:space:]#@]*includedir[[:space:]]+/etc/sudoers.d' /etc/sudoers; then
   printf '\n@includedir /etc/sudoers.d\n' >> /etc/sudoers
 fi
-printf '%s\n' 'bluehat ALL=(root) NOPASSWD: /usr/bin/bluehat-installer, /sbin/reboot, /sbin/poweroff' > /etc/sudoers.d/bluehat
+printf '%s\n' 'Defaults:bluehat env_keep += "DISPLAY XAUTHORITY"' 'bluehat ALL=(root) NOPASSWD: /usr/bin/bluehat-installer, /usr/bin/systemctl reboot, /usr/bin/systemctl poweroff' > /etc/sudoers.d/bluehat
 chmod 0440 /etc/sudoers.d/bluehat
 cat > /etc/systemd/system/getty@tty1.service.d/autologin.conf <<'EOF'
 [Service]
