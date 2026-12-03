@@ -10,7 +10,7 @@ make REV=systemd Config.in
 
 wanted=(twm mesa xorg-server fltk openbox xterm xinit dosfstools gtk3 libexif vala imlib2 cairo pango startup-notification cmake libpng libjpeg-turbo freetype fontconfig)
 {
-  printf '%s\n' 'CONFIG_DEPLVL_2=y' 'CONFIG_LANGUAGE="en_US.UTF-8"' 'CONFIG_SUDO=n' 'CONFIG_WRAP_INSTALL=n' 'CONFIG_DEL_LA_FILES=y' 'CONFIG_STATS=n'
+  printf '%s\n' 'optDependency=2' 'MAIL_SERVER=sendmail' 'SUDO=n' 'LANGUAGE=en_US.UTF-8' 'WRAP_INSTALL=n' 'DEL_LA_FILES=y' 'STATS=n'
   for package in "${wanted[@]}"; do
     symbol="$(awk -v wanted="$package" '$1 == "config" && $2 ~ /^CONFIG_/ { name=substr($2,8); if (tolower(name) == tolower(wanted)) { print name; exit } }' Config.in)"
     if [[ -z "$symbol" ]]; then
@@ -21,7 +21,7 @@ wanted=(twm mesa xorg-server fltk openbox xterm xinit dosfstools gtk3 libexif va
   done
 } > configuration
 
-make REV=systemd book.xml
+printf "yes\\n" | make REV=systemd book.xml
 test -s book.xml
 test -d scripts
 test "$(find scripts -maxdepth 1 -type f | wc -l)" -gt 0
