@@ -67,11 +67,25 @@ https://dl-cdn.alpinelinux.org/alpine/v$ALPINE_BRANCH/community
 EOF
 mkdir -p "$WORK/apk-cache" "$R/var/cache/apk"
 cp -an "$WORK/apk-cache/." "$R/var/cache/apk/" 2>/dev/null || true
-chroot "$R" /sbin/apk --initdb --keys-dir /etc/apk/keys --repositories-file /etc/apk/repositories add \
-  alpine-base apk-tools bash busybox-openrc \
-  xorg-server xf86-video-vesa xf86-input-libinput xinit xauth openbox tint2 pcmanfm xterm dbus \
-  mesa-dri-gallium font-dejavu xkeyboard-config \
+APK_PACKAGES=(
+  alpine-base apk-tools bash busybox-openrc
+  xorg-server xf86-video-vesa xf86-input-libinput xinit xauth openbox tint2 pcmanfm xterm dbus
+  mesa-dri-gallium font-dejavu xkeyboard-config
   util-linux e2fsprogs grub grub-bios openssl fltk fltk-dev build-base
+)
+APK_OK=0
+for attempt in 1 2 3 4 5; do
+  echo "[BlueHat] Installing Alpine packages (attempt $attempt/5)"
+  if chroot "$R" /sbin/apk --initdb --keys-dir /etc/apk/keys --repositories-file /etc/apk/repositories add "${APK_PACKAGES[@]}"; then
+    APK_OK=1
+    break
+  fi
+  if [[ "$attempt" -lt 5 ]]; then sleep $((attempt * 5)); fi
+done
+if [[ "$APK_OK" -ne 1 ]]; then
+  echo "[BlueHat] APK installation failed after 5 attempts" >&2
+  exit 1
+fi
 cp -an "$R/var/cache/apk/." "$WORK/apk-cache/" 2>/dev/null || true
 mkdir -p "$R"/{dev,proc,sys,run,tmp,root,home,boot/grub,etc/init.d,etc/network,var/log,var/tmp,usr/bin,usr/sbin,opt/bluehat,usr/share/bluehat}
 rsync -a "$ROOT/rootfs/" "$R/"
