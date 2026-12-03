@@ -18,7 +18,7 @@ permissions:
   contents: read
 
 concurrency:
-  group: bluehat-lfs-iso-${{ github.ref }}
+  group: bluehat-lfs-iso-\${{ github.ref }}
   cancel-in-progress: true
 
 jobs:
@@ -43,31 +43,44 @@ jobs:
             wget ca-certificates xz-utils gzip bzip2 patch perl file bc flex \
             libncurses-dev libelf-dev libssl-dev rsync cpio coreutils \
             e2fsprogs util-linux grub-common grub-pc-bin grub-efi-amd64-bin \
-            xorriso mtools busybox-static qemu-system-x86
+            xorriso mtools busybox-static qemu-system-x86 squashfs-tools
 
       - name: Restore LFS source archive cache
-        uses: actions/cache@v4
+        uses: actions/cache/restore@v4
         with:
           path: |
             .cache/lfs/sources
             .cache/lfs/firmware
             .cache/blfs/sources
-          key: bluehat-lfs-13.1-systemd-sources-v3
+          key: bluehat-lfs-13.1-systemd-sources-\${{ github.run_id }}-\${{ github.run_attempt }}
           restore-keys: |
             bluehat-lfs-13.1-systemd-sources-
-          save-always: true
 
       - name: Build Linux From Scratch and BlueHat ISO
         env:
           JOBS: 2
-          LFS_SOURCE_CACHE: ${{ github.workspace }}/.cache/lfs/sources
+          LFS_SOURCE_CACHE: \${{ github.workspace }}/.cache/lfs/sources
         run: |
           chmod +x build.sh lfs/*.sh
           ./build.sh
 
+      - name: Save source cache even when build fails
+        if: always()
+        uses: actions/cache/save@v4
+        with:
+          path: |
+            .cache/lfs/sources
+            .cache/lfs/firmware
+            .cache/blfs/sources
+          key: bluehat-lfs-13.1-systemd-sources-\${{ github.run_id }}-\${{ github.run_attempt }}
+
       - name: Verify ISO
         run: |
           test -s dist/bluehat-x86_64.iso
+          size=$(stat -c '%s' dist/bluehat-x86_64.iso)
+          max=$((400 * 1024 * 1024))
+          echo "ISO size: $((size / 1024 / 1024)) MiB"
+          test "$size" -le "$max"
           file dist/bluehat-x86_64.iso
           sha256sum dist/bluehat-x86_64.iso | tee dist/bluehat-x86_64.iso.sha256
 
