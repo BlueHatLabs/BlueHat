@@ -16,6 +16,8 @@ sudo install -D -m 0644 "$ROOT/src/bluehat-installer.cpp" "$LFS/tmp/bluehat/blue
 sudo install -D -m 0644 "$ROOT/src/bluehat-home.cpp" "$LFS/tmp/bluehat/bluehat-home.cpp"
 sudo install -D -m 0755 "$ROOT/rootfs/usr/bin/bluehat-session" "$LFS/usr/bin/bluehat-session"
 sudo install -D -m 0644 "$ROOT/blUE.png" "$LFS/usr/share/bluehat/blUE.png"
+sudo install -d -m 0755 "$LFS/usr/share/fonts/dejavu"
+sudo cp /usr/share/fonts/truetype/dejavu/DejaVuSans*.ttf "$LFS/usr/share/fonts/dejavu/"
 
 cleanup() {
   for mountpoint in sources run sys proc dev; do
