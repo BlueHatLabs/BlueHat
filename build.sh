@@ -95,7 +95,7 @@ cat > "$R/etc/passwd" <<'EOF'
 root:x:0:0:root:/root:/bin/ash
 EOF
 cat > "$R/etc/shadow" <<'EOF'
-root::19700:0:99999:7:::
+root:!:19700:0:99999:7:::
 EOF
 chmod 0600 "$R/etc/shadow"
 cat > "$R/etc/group" <<'EOF'

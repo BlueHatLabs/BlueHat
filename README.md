@@ -19,36 +19,73 @@ On Ubuntu 24.04, install the build dependencies:
 
 ```sh
 sudo apt-get update
-sudo apt-get install -y build-essential bc bison flex libelf-dev libssl-dev libncurses-dev cpio xz-utils gzip wget ca-certificates rsync file e2fsprogs fdisk util-linux grub-common grub-pc-bin xorriso mtools
+sudo apt-get install -y build-essential bc bison flex libelf-dev libssl-dev libncurses-dev cpio xz-utils gzip wget ca-certificates rsync file e2fsprogs fdisk util-linux grub-common grub-pc-bin xorriso mtools dialog openssl
 ```
 
 Then run:
 
 ```sh
 chmod +x build.sh
-sudo ./build.sh
+sudo env JOBS=16 ./build.sh
 ```
 
-The ISO is written to `dist/bluehat-x86_64.iso`. Kernel and BusyBox source archives are cached in `.build/src`. Set `JOBS=4`, `KERNEL_VERSION`, or `WORK_DIR` to customize the build.
+The default build parallelism is 16 jobs. Override it with `JOBS=24` or another value if your machine has enough memory. The ISO is written to `dist/bluehat-x86_64.iso`. Kernel and BusyBox source archives are cached in `.build/src`.
 
 ## Build in GitHub Actions
 
-Push to `main` or run **Build BlueHat ISO** manually from the Actions tab. The workflow uploads `bluehat-x86_64-iso` as a downloadable artifact and fails if the ISO is 100 MiB or larger.
+Push to `main` or run **Build BlueHat ISO** manually from the Actions tab. The workflow uploads `bluehat-x86_64-iso` as a downloadable artifact and fails if the ISO is 100 MiB or larger. A new build automatically cancels an older run in the same branch concurrency group.
 
 ## Boot and install
 
-The current image targets legacy BIOS/CSM boot. It includes a live shell and the `bluehat-install` command.
+The current image targets legacy BIOS/CSM boot. It includes a live shell and a menu-driven installer based on the lightweight ncurses `dialog` interface (not a graphical desktop or mouse-driven installer).
 
 1. Boot the ISO in a VM or from USB.
-2. Run `bluehat-install` as root.
-3. Select a disk and type `ERASE` only if you intend to wipe it.
-4. Remove the ISO and reboot from the installed disk.
+2. Run `bluehat-install` from the live root shell.
+3. Follow the welcome screen, choose the target disk, create and confirm a root password.
+4. Confirm the destructive disk operation only if you intend to erase that disk.
+5. Remove the ISO and reboot from the installed disk.
+6. Log in as `root` with the password created in the installer.
 
-**Warning:** the installer repartitions and formats the selected disk. Back up important data first. The initial system is a root-only technical preview with no configured password or non-root user. Do not expose it to untrusted networks.
+The installer hashes the root password with OpenSSL's SHA-512 crypt format and writes only the resulting hash to `/etc/shadow`. The live image does not ship with an empty root password in its shadow file.
+
+**Warning:** the installer repartitions and formats the selected disk. Back up important data first. Use a disposable virtual disk when testing.
+
+## Test in QEMU on Ubuntu
+
+Install QEMU:
+
+```sh
+sudo apt-get update
+sudo apt-get install -y qemu-system-x86 qemu-utils
+```
+
+Download the `bluehat-x86_64-iso` artifact from the latest successful GitHub Actions run, extract it, then create a disposable 8 GiB virtual disk:
+
+```sh
+qemu-img create -f qcow2 bluehat-test.qcow2 8G
+```
+
+Boot the live ISO with the virtual disk attached:
+
+```sh
+qemu-system-x86_64 \
+  -m 1024 -smp 4 \
+  -cdrom bluehat-x86_64.iso -boot d \
+  -drive file=bluehat-test.qcow2,format=qcow2,if=ide
+```
+
+If KVM is available on the Ubuntu host, add `-enable-kvm` for faster emulation. Otherwise QEMU uses software emulation. In the BlueHat live shell, run `bluehat-install`, select the **virtual** disk, finish the wizard, power off, remove the ISO, and boot the installed virtual disk:
+
+```sh
+qemu-system-x86_64 -m 1024 -smp 4 \
+  -drive file=bluehat-test.qcow2,format=qcow2,if=ide
+```
+
+Do not select a physical host disk in the installer. The virtual disk is disposable and will be erased during installation.
 
 ## Current limitations
 
-This is an early bring-up release, not a feature-complete general-purpose distribution. The installer is BIOS/MBR-only; UEFI, Wi-Fi firmware, package management, non-root account creation, localization, and a hardened default security policy are not implemented yet. Hardware support depends on the kernel configuration. The ISO size check in CI is authoritative; if the build exceeds the target, reduce the kernel configuration or initramfs contents rather than silently publishing an oversized image.
+This is an early bring-up release, not a feature-complete general-purpose distribution. The installer is BIOS/MBR-only; UEFI, Wi-Fi firmware, package management, non-root account creation, localization, and a hardened default security policy are not implemented yet. The installer UI is a text-mode menu, not a graphical environment. Hardware support depends on the kernel configuration. The ISO size check in CI is authoritative; if the build exceeds the target, reduce the kernel configuration or initramfs contents rather than silently publishing an oversized image.
 
 ## Project layout
 
@@ -56,7 +93,7 @@ This is an early bring-up release, not a feature-complete general-purpose distri
 - `config/`: kernel configuration fragments
 - `rootfs/`: source-controlled base-system configuration
 - `scripts/live-init`: live initramfs entry point
-- `scripts/bluehat-install`: destructive disk installer
+- `scripts/bluehat-install`: menu-driven installer
 - `.github/workflows/build-iso.yml`: reproducible CI build and artifact upload
 
 ## License
