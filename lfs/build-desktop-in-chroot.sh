@@ -82,11 +82,11 @@ make
 make install
 cd ..
 
-wget --https-only --timeout=45 --tries=5 -O /sources/tint2-17.0.1.tar.gz "https://gitlab.com/o9000/tint2/-/archive/17.0.1/tint2-17.0.1.tar.gz"
-tar -xzf /sources/tint2-17.0.1.tar.gz
-cmake -S tint2-17.0.1 -B tint2-17.0.1/build -DCMAKE_BUILD_TYPE=Release -DCMAKE_INSTALL_PREFIX=/usr
-cmake --build tint2-17.0.1/build --parallel "$JOBS"
-cmake --install tint2-17.0.1/build
+wget --https-only --timeout=45 --tries=5 -O /sources/tint2-17.0.2.tar.gz "https://gitlab.com/o9000/tint2/-/archive/17.0.2/tint2-17.0.2.tar.gz"
+tar -xzf /sources/tint2-17.0.2.tar.gz
+cmake -S tint2-17.0.2 -B tint2-17.0.2/build -DCMAKE_BUILD_TYPE=Release -DCMAKE_INSTALL_PREFIX=/usr
+cmake --build tint2-17.0.2/build --parallel "$JOBS"
+cmake --install tint2-17.0.2/build
 
 g++ -std=c++17 -O2 -pipe -s /tmp/bluehat/bluehat-installer.cpp -o /usr/bin/bluehat-installer $(fltk-config --cxxflags --ldflags --use-images)
 chmod 0755 /usr/bin/bluehat-installer
