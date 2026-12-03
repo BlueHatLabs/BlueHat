@@ -12,7 +12,7 @@ wanted=(twm mesa xorg-server fltk openbox xterm xinit dosfstools gtk3 libexif va
 {
   printf '%s\n' 'optDependency=2' 'MAIL_SERVER=sendmail' 'SUDO=n' 'LANGUAGE=en_US.UTF-8' 'WRAP_INSTALL=n' 'DEL_LA_FILES=y' 'STATS=n'
   for package in "${wanted[@]}"; do
-    symbol="$(awk -v wanted="$package" '$1 == "config" && $2 ~ /^CONFIG_/ { name=substr($2,8); if (tolower(name) == tolower(wanted)) { print name; exit } }' Config.in)"
+    symbol="$(awk -v wanted="$package" 'function norm(s) { gsub(/[^[:alnum:]]/, "", s); return tolower(s) } $1 == "config" && $2 ~ /^CONFIG_/ { name=substr($2,8); if (norm(name) == norm(wanted)) { print name; exit } }' Config.in)"
     if [[ -z "$symbol" ]]; then
       echo "[BlueHat] BLFS package symbol not found: $package" >&2
       exit 1
