@@ -14,7 +14,7 @@ for tool in busybox grub-mkrescue xorriso mke2fs truncate cpio gzip; do
   }
 done
 
-sudo mkdir -p "$LFS/usr/share/bluehat" "$LFS/usr/bin" "$LFS/root"
+sudo mkdir -p "$LFS/usr/share/bluehat" "$LFS/usr/bin" "$LFS/root" "$LFS/opt/bluehat"
 sudo install -m 0644 "$ROOT/blUE.png" "$LFS/usr/share/bluehat/blUE.png"
 sudo install -m 0644 "$ROOT/src/bluehat-ui.cpp" "$LFS/tmp/bluehat-ui.cpp"
 sudo chroot "$LFS" /usr/bin/g++ -std=c++17 -Os -pipe -static -s /tmp/bluehat-ui.cpp -o /usr/bin/bluehat-ui
@@ -22,6 +22,7 @@ sudo rm -f "$LFS/tmp/bluehat-ui.cpp"
 sudo chmod 0755 "$LFS/usr/bin/bluehat-ui"
 printf 'root:bluehat\n' | sudo chroot "$LFS" /usr/sbin/chpasswd
 
+sudo ln -sfn /cdrom/opt/bluehat/rootfs.tar.gz "$LFS/opt/bluehat/rootfs.tar.gz"
 sudo tee "$LFS/etc/hostname" >/dev/null <<'EOF'
 BlueHat
 EOF
@@ -46,6 +47,7 @@ case $- in
     bluehat-ui banner
     printf '\nWelcome to BlueHat Linux.\n'
     printf 'Base system: Linux From Scratch 13.1-systemd\n'
+    if [ -x /usr/bin/startx ] && [ -x /usr/bin/bluehat-session ] && tty -s; then exec startx /usr/bin/bluehat-session -- :0 vt1; fi
     printf 'Desktop and graphical installer migration is in progress.\n\n'
     ;;
 esac
@@ -71,6 +73,7 @@ sudo tar --numeric-owner --xattrs --acls --one-file-system \
   --exclude='./dev/*' --exclude='./proc/*' --exclude='./sys/*' \
   --exclude='./run/*' --exclude='./tmp/*' --exclude='./mnt/*' \
   --exclude='./media/*' --exclude='./lost+found' \
+  --exclude='./opt/bluehat/rootfs.tar.gz' \
   -czf "$ROOTFS_ARCHIVE" -C "$LFS" .
 test -s "$ROOTFS_ARCHIVE"
 truncate -s "${ROOTFS_MIB}M" "$ROOTFS_IMAGE"
