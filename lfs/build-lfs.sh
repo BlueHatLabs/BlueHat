@@ -69,6 +69,18 @@ CONFIG_HAVE_FSTAB=y
 CONFIG_FSTAB="$ROOT/rootfs/etc/fstab"
 CONFIG_CONFIG_BUILD_KERNEL=y
 CONFIG_CONFIG="$KERNEL_CONFIG"
+CONFIG_BLFS_TOOL=y
+CONFIG_DEP_LIBXML=y
+CONFIG_DEP_LIBXSLT=y
+CONFIG_DEP_DBXML=y
+CONFIG_DEP_LYNX=y
+CONFIG_DEP_SUDO=y
+CONFIG_DEP_WGET=y
+CONFIG_DEP_GPM=n
+CONFIG_DEP_SVN=n
+CONFIG_BLFS_BRANCH=y
+CONFIG_BLFS_BRANCH_ID="13.1"
+CONFIG_BLFS_ROOT="/blfs_root"
 CONFIG_NO_PROGRESS_BAR=y
 CONFIG_REPORT=y
 CONFIG_DEL_LA_FILES=y
@@ -85,6 +97,10 @@ printf 'yes\nyes\n' | "$JHALFS_VENV/bin/jhalfs"
 
 test -x "$LFS/sbin/init"
 test -x "$LFS/usr/bin/g++"
+if [[ ! -d "$LFS/blfs_root" ]]; then
+  echo "[BlueHat] jhalfs did not install the BLFS build tools" >&2
+  exit 1
+fi
 if [[ ! -x "$LFS/usr/sbin/grub-install" && ! -x "$LFS/usr/bin/grub-install" ]]; then
   echo "[BlueHat] GRUB installer missing from the LFS root" >&2
   exit 1
