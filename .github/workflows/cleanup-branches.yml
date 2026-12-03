@@ -1,0 +1,30 @@
+name: Keep main as the only branch
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - ".github/workflows/cleanup-branches.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  cleanup:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Delete every branch except main
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+        shell: bash
+        run: |
+          set -Eeuo pipefail
+          while IFS= read -r branch; do
+            [[ -n "$branch" ]] || continue
+            [[ "$branch" == "main" ]] && continue
+            echo "Deleting branch: $branch"
+            gh api --method DELETE "repos/$GH_REPO/git/refs/heads/$branch"
+          done < <(gh api --paginate "repos/$GH_REPO/branches" --jq '.[].name')
+          echo "Only main remains."
