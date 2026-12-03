@@ -34,12 +34,12 @@ static void system_info(Fl_Widget*,void*){
 
 static void reboot_system(Fl_Widget*,void*){
  if(fl_choice("Restart BlueHat Linux now?","Cancel","Restart",nullptr)==1)
-  execl("/usr/bin/sudo","sudo","/sbin/reboot",(char*)nullptr);
+  execl("/usr/bin/sudo","sudo","/usr/bin/systemctl","reboot",(char*)nullptr);
 }
 
 static void poweroff_system(Fl_Widget*,void*){
  if(fl_choice("Power off this computer?","Cancel","Power Off",nullptr)==1)
-  execl("/usr/bin/sudo","sudo","/sbin/poweroff",(char*)nullptr);
+  execl("/usr/bin/sudo","sudo","/usr/bin/systemctl","poweroff",(char*)nullptr);
 }
 
 int main(){
