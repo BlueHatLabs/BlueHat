@@ -1,14 +1,14 @@
 #!/usr/bin/env bash
 set -Eeuo pipefail
 ROOT="$(cd "$(dirname "$0")/.." && pwd)"
-CACHE_DIR="\${LFS_SOURCE_CACHE:-$ROOT/.cache/lfs/sources}"
+CACHE_DIR="${LFS_SOURCE_CACHE:-$ROOT/.cache/lfs/sources}"
 BASE_URL="https://www.linuxfromscratch.org/lfs/downloads/stable-systemd"
 LIST="$CACHE_DIR/wget-list"
 SUMS="$CACHE_DIR/md5sums"
 mkdir -p "$CACHE_DIR"
 fetch() {
   local url="$1" output="$2" name="$2"
-  name="\${name##*/}"
+  name="${name##*/}"
   [[ -s "$output" ]] && return 0
   local tmp="$output.part"
   local -a candidates=("$url")
@@ -18,7 +18,7 @@ fetch() {
       ;;
   esac
   local candidate
-  for candidate in "\${candidates[@]}"; do
+  for candidate in "${candidates[@]}"; do
     rm -f "$tmp"
     echo "[LFS] Trying source mirror: $candidate"
     if wget --https-only --timeout=20 --tries=2 --retry-connrefused --waitretry=2 -O "$tmp" "$candidate"; then
@@ -37,7 +37,7 @@ echo "[LFS] Downloading source archives into $CACHE_DIR"
 while IFS= read -r url || [[ -n "$url" ]]; do
   [[ -n "$url" ]] || continue
   case "$url" in \#*) continue ;; esac
-  name="\${url##*/}"
+  name="${url##*/}"
   [[ -n "$name" ]] || continue
   if ! grep -Fq "  $name" "$SUMS"; then
     echo "[BlueHat] Skipping $name (not part of the systemd checksum manifest)"
