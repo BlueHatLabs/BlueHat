@@ -65,7 +65,14 @@ ROOTFS_BYTES="$(sudo du -sb "$LFS" | awk '{print $1}')"
 ROOTFS_MIB=$(( (ROOTFS_BYTES * 135 / 100 / 1048576) + 768 ))
 mkdir -p "$DIST" "$WORK"
 ROOTFS_IMAGE="$WORK/bluehat-rootfs.img"
-rm -f "$ROOTFS_IMAGE"
+ROOTFS_ARCHIVE="$WORK/bluehat-rootfs.tar.gz"
+rm -f "$ROOTFS_IMAGE" "$ROOTFS_ARCHIVE"
+sudo tar --numeric-owner --xattrs --acls --one-file-system \
+  --exclude='./dev/*' --exclude='./proc/*' --exclude='./sys/*' \
+  --exclude='./run/*' --exclude='./tmp/*' --exclude='./mnt/*' \
+  --exclude='./media/*' --exclude='./lost+found' \
+  -czf "$ROOTFS_ARCHIVE" -C "$LFS" .
+test -s "$ROOTFS_ARCHIVE"
 truncate -s "${ROOTFS_MIB}M" "$ROOTFS_IMAGE"
 sudo mke2fs -q -F -t ext4 -L BLUEHAT -d "$LFS" "$ROOTFS_IMAGE"
 
@@ -115,6 +122,7 @@ chmod 0755 "$INITRD/init"
 ) > "$ISO_ROOT/boot/bluehat-initramfs.cpio.gz"
 cp "$KERNEL" "$ISO_ROOT/boot/vmlinuz"
 cp "$ROOTFS_IMAGE" "$ISO_ROOT/boot/bluehat-rootfs.img"
+cp "$ROOTFS_ARCHIVE" "$ISO_ROOT/opt/bluehat/rootfs.tar.gz"
 cat > "$ISO_ROOT/boot/grub/grub.cfg" <<'EOF'
 set timeout=5
 set default=0
@@ -130,7 +138,7 @@ EOF
 
 grub-mkrescue -o "$DIST/bluehat-x86_64.iso" "$ISO_ROOT" >/dev/null
 chmod 0644 "$DIST/bluehat-x86_64.iso"
-rm -rf "$ROOTFS_IMAGE" "$ISO_ROOT" "$INITRD"
+rm -rf "$ROOTFS_IMAGE" "$ROOTFS_ARCHIVE" "$ISO_ROOT" "$INITRD"
 echo "[BlueHat] ISO created: $DIST/bluehat-x86_64.iso"
 echo "[BlueHat] ISO size: $(stat -c '%s' "$DIST/bluehat-x86_64.iso") bytes"
 
