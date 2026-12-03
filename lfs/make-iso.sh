@@ -47,7 +47,7 @@ case $- in
     bluehat-ui banner
     printf '\nWelcome to BlueHat Linux.\n'
     printf 'Base system: Linux From Scratch 13.1-systemd\n'
-    if [ -x /usr/bin/startx ] && [ -x /usr/bin/bluehat-session ] && tty -s; then exec startx /usr/bin/bluehat-session -- :0 vt1; fi
+    if [ -x /usr/bin/startx ] && [ -x /usr/bin/bluehat-session ] && [ -z "${DISPLAY:-}" ] && tty -s; then exec startx /usr/bin/bluehat-session -- :0 vt1; fi
     printf 'Desktop and graphical installer migration is in progress.\n\n'
     ;;
 esac
