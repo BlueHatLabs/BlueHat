@@ -8,7 +8,7 @@ export LC_ALL=C
 cd /blfs_root
 make REV=systemd "$PWD/Config.in"
 
-wanted=(mesa xorg-server fltk xinit sudo libpng libjpeg-turbo freetype fontconfig)
+wanted=(mesa xorg-server xf86-input-libinput fltk xinit sudo libpng libjpeg-turbo freetype fontconfig)
 {
   printf '%s\n' 'optDependency=2' 'MAIL_SERVER=sendmail' 'SUDO=n' 'LANGUAGE=en_US.UTF-8' 'WRAP_INSTALL=n' 'DEL_LA_FILES=y' 'STATS=n'
   for package in "\${wanted[@]}"; do
