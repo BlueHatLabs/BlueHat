@@ -1,22 +1,36 @@
 # BlueHat Linux From Scratch build
 
-BlueHat's target userspace is Linux From Scratch 13.1-systemd. The target root
-filesystem is built from the official LFS book instructions using jhalfs.
-Package management is intentionally disabled: the installed system contains
-no APK, APT, dpkg, or other package manager. Ubuntu APT is used only on the
-temporary GitHub Actions build host to install compiler and image-building
-tools.
+BlueHat's target userspace is Linux From Scratch 13.1-systemd with the
+matching BLFS 13.1-systemd book. The target root filesystem is built from the
+official LFS book instructions using jhalfs. Package management is disabled:
+the installed system contains no APK, APT, dpkg, or other package manager.
+
+APT is used only on the temporary Ubuntu GitHub Actions host to install
+compiler and image-building tools. The BLFS tool is a source-build script
+generator used during image construction; it is not an installed package
+manager.
 
 ## Build pipeline
 
-1. Download the official LFS 13.1-systemd source list and checksum manifest.
-2. Cache and verify the source archives.
-3. Generate an x86_64 kernel configuration with ISO9660, loop, and ext4 support.
-4. Run jhalfs against the stable 13.1-systemd LFS book with package management
-   disabled and build the kernel.
-5. Add BlueHat branding and the native C++ console banner to the LFS root.
-6. Create an ext4 root image, a BusyBox initramfs, and a bootable GRUB ISO.
-7. Boot the ISO under QEMU and require a login/system boot marker.
+1. Download and verify the official LFS 13.1-systemd source archives.
+2. Build the LFS base and kernel with jhalfs.
+3. Install BLFS 13.1-systemd build tooling and its prerequisites into the LFS
+   root.
+4. Generate a BLFS dependency plan for Xorg, Mesa, FLTK, Openbox, xterm, xinit,
+   GTK 3, and the supporting graphics/font libraries.
+5. Build the BLFS dependency chain from source inside the LFS chroot.
+6. Build menu-cache, libfm, and PCManFM from the official LXDE release archives
+   and verify their SHA-256 checksums.
+7. Build Tint2 from its upstream 17.0.1 source archive.
+8. Compile the original BlueHat FLTK installer against the target FLTK library
+   and install the BlueHat desktop session and application entry.
+9. Create a compressed installable rootfs payload, ext4 live root image,
+   BusyBox initramfs, and GRUB ISO.
+10. Boot the ISO under QEMU and require a system/login marker.
+
+The installer payload is stored at /opt/bluehat/rootfs.tar.gz on the ISO. The
+live root image exposes it through /opt/bluehat/rootfs.tar.gz, pointing to the
+mounted ISO. The compressed payload excludes that live-only link.
 
 ## Run locally
 
@@ -25,16 +39,13 @@ Use a supported Ubuntu host with the packages listed in
 
     JOBS=2 ./build.sh
 
-The build requires substantial disk space and several hours. Source archives
-are cached under .cache/lfs/sources; the LFS build tree is placed at /mnt/lfs;
+The build requires substantial disk space and several hours. LFS source
+archives are cached under .cache/lfs/sources; BLFS and desktop source archives
+are cached under .cache/blfs/sources. The LFS build tree is placed at /mnt/lfs;
 the ISO is written to dist/bluehat-x86_64.iso.
 
-## Desktop migration status
+## Verification
 
-The current graphical desktop and FLTK installer sources remain in src/ and
-rootfs/ as migration inputs. They are not yet integrated into the LFS image:
-Xorg, Mesa, the input/video drivers, FLTK, Openbox, Tint2, PCManFM, and their
-BLFS dependency chain still need to be built from source and boot-tested.
-The present ISO pipeline therefore validates the LFS base/live boot, not the
-finished graphical BlueHat desktop. Do not describe this stage as a completed
-desktop migration.
+The full graphical pipeline has been added to the main build. Do not treat it
+as complete until GitHub Actions passes the BLFS desktop build, FLTK installer
+compile, ISO verification, and QEMU boot smoke test.
