@@ -35,3 +35,4 @@ sudo rm -f "$LFS/etc/resolv.conf"
 sudo cp -L /etc/resolv.conf "$LFS/etc/resolv.conf"
 sudo chroot "$LFS" /usr/bin/env JOBS="$JOBS" /bin/bash /tmp/bluehat/build-desktop-in-chroot.sh
 sudo rm -rf "$LFS/blfs_root" "$LFS/var/lib/jhalfs"
+sudo rm -rf "$LFS/usr/share/doc" "$LFS/usr/share/man" "$LFS/usr/share/info" "$LFS/usr/share/gtk-doc"
