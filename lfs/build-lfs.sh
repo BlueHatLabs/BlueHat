@@ -130,7 +130,7 @@ if [[ ! -d "$FIRMWARE_CACHE/.git" ]]; then
   rm -rf "$FIRMWARE_CACHE"
   git clone --depth 1 --filter=blob:none --sparse https://git.kernel.org/pub/scm/linux/kernel/git/firmware/linux-firmware.git "$FIRMWARE_CACHE"
 fi
-git -C "$FIRMWARE_CACHE" sparse-checkout set amdgpu
+git -C "$FIRMWARE_CACHE" sparse-checkout set amdgpu WHENCE
 sudo mkdir -p "$LFS/lib/firmware/amdgpu"
 sudo cp -a "$FIRMWARE_CACHE/amdgpu/." "$LFS/lib/firmware/amdgpu/"
 sudo install -m 0644 "$FIRMWARE_CACHE/WHENCE" "$LFS/lib/firmware/WHENCE"
