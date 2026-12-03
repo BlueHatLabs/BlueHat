@@ -63,6 +63,7 @@ EOF
 
 KERNEL="$(find "$LFS/boot" -maxdepth 1 -type f -name 'vmlinuz*' -print -quit)"
 [[ -n "$KERNEL" ]] || { echo "[BlueHat] No kernel found in $LFS/boot" >&2; exit 1; }
+sudo ln -sfn "$(basename "$KERNEL")" "$LFS/boot/vmlinuz"
 ROOTFS_BYTES="$(sudo du -sb "$LFS" | awk '{print $1}')"
 ROOTFS_MIB=$(( (ROOTFS_BYTES * 135 / 100 / 1048576) + 768 ))
 mkdir -p "$DIST" "$WORK"
