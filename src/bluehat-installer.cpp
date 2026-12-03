@@ -29,12 +29,12 @@ static void install_cb(Fl_Widget*,void*){
  progress("Creating password hash...",.05);std::ofstream pf("/tmp/bluehat-pw");pf<<a;pf.close();chmod("/tmp/bluehat-pw",0600);std::string h=capture("openssl passwd -6 -stdin < /tmp/bluehat-pw");unlink("/tmp/bluehat-pw");
  if(h.rfind("$6$",0)!=0){fl_alert("Password hashing failed.");drive->activate();pw->activate();pw2->activate();return;}
  std::string part=(d.find("nvme")!=std::string::npos||d.find("mmcblk")!=std::string::npos)?d+"p1":d+"1";
- std::ofstream f("/tmp/bluehat-install.sh");f<<"#!/bin/sh\nset -eu\nD="<<quote(d)<<"\nP="<<quote(part)<<"\nH="<<quote(h)<<"\n";
+ std::ofstream f("/tmp/bluehat-install.sh");f<<"#!/bin/bash\nset -eu\nD="<<quote(d)<<"\nP="<<quote(part)<<"\nH="<<quote(h)<<"\n";
  f<<"sfdisk --wipe always \"$D\" <<'EOF'\nlabel: dos\nunit: sectors\nstart=2048, type=83, bootable\nEOF\nsync\npartprobe \"$D\" 2>/dev/null || true\nsleep 2\ntest -b \"$P\"\n";
  f<<"mkfs.ext4 -F -L BLUEHAT \"$P\"\nmkdir -p /mnt/bluehat\nmount \"$P\" /mnt/bluehat\ntar -xzf /opt/bluehat/rootfs.tar.gz -C /mnt/bluehat\n";
  f<<"mkdir -p /mnt/bluehat/dev /mnt/bluehat/proc /mnt/bluehat/sys /mnt/bluehat/run /mnt/bluehat/tmp /mnt/bluehat/boot/grub\nchmod 1777 /mnt/bluehat/tmp\ncp /boot/vmlinuz /mnt/bluehat/boot/vmlinuz\nU=$(blkid -s UUID -o value \"$P\")\ntest -n \"$U\"\nprintf 'root:%s:19700:0:99999:7:::\\n' \"$H\" > /mnt/bluehat/etc/shadow\nchmod 600 /mnt/bluehat/etc/shadow\n";
  f<<"cat > /mnt/bluehat/boot/grub/grub.cfg <<EOF\nset timeout=3\nset default=0\nmenuentry 'BlueHat Linux' {\n search --no-floppy --fs-uuid --set=root $U\n linux /boot/vmlinuz root=UUID=$U rootfstype=ext4 rw rootwait quiet loglevel=0\n}\nEOF\ngrub-install --target=i386-pc --boot-directory=/mnt/bluehat/boot --recheck \"$D\"\nsync\numount /mnt/bluehat\n";f.close();chmod("/tmp/bluehat-install.sh",0700);
- progress("Partitioning and formatting disk...",.2);bool ok=run("sh /tmp/bluehat-install.sh");unlink("/tmp/bluehat-install.sh");
+ progress("Partitioning and formatting disk...",.2);bool ok=run("bash /tmp/bluehat-install.sh");unlink("/tmp/bluehat-install.sh");
  if(ok){progress("Installation completed.",1);fl_message("BlueHat Linux is installed. Remove the ISO and reboot.");}else{progress("Installation failed.",0);fl_alert("Installation failed. Verify BIOS/MBR support and disk availability.");}
  drive->activate();pw->activate();pw2->activate();
 }
@@ -49,5 +49,5 @@ int main(){Fl::scheme("gtk+");w=new Fl_Window(760,540,"BlueHat Linux Installer")
  msg=new Fl_Box(30,335,700,35,"Ready. No changes are made before confirmation.");msg->labelcolor(FL_WHITE);msg->align(FL_ALIGN_LEFT|FL_ALIGN_INSIDE);
  bar=new Fl_Progress(30,380,700,18);bar->minimum(0);bar->maximum(1);bar->value(0);bar->selection_color(fl_rgb_color(239,190,75));
  auto*q=new Fl_Button(30,440,140,48,"Close");q->callback([](Fl_Widget*,void*){w->hide();});auto*go=new Fl_Button(490,440,240,48,"Install BlueHat");go->color(fl_rgb_color(210,165,55));go->callback(install_cb);
- auto*foot=new Fl_Box(30,505,700,20,"Alpine Linux + APK  |  BIOS/MBR installer");foot->labelcolor(fl_rgb_color(145,155,170));foot->align(FL_ALIGN_LEFT|FL_ALIGN_INSIDE);
+ auto*foot=new Fl_Box(30,505,700,20,"Linux From Scratch 13.1 | BIOS/MBR installer");foot->labelcolor(fl_rgb_color(145,155,170));foot->align(FL_ALIGN_LEFT|FL_ALIGN_INSIDE);
  refresh();w->end();w->show();return Fl::run();}

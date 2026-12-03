@@ -1,0 +1,98 @@
+#!/usr/bin/env bash
+set -Eeuo pipefail
+ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
+WORK="$ROOT/.build"
+LFS=/mnt/lfs
+JOBS="${JOBS:-$(nproc)}"
+KERNEL_VERSION=7.1.8
+JHALFS_SRC="$WORK/jhalfs"
+JHALFS_VENV="$WORK/jhalfs-venv"
+KERNEL_SRC="$WORK/linux-$KERNEL_VERSION"
+KERNEL_CONFIG="$WORK/kernel-$KERNEL_VERSION.config"
+CACHE="${LFS_SOURCE_CACHE:-$ROOT/.cache/lfs/sources}"
+
+need() {
+  command -v "$1" >/dev/null 2>&1 || {
+    echo "[BlueHat] Missing host tool: $1" >&2
+    exit 1
+  }
+}
+for tool in git python3 wget make gcc g++ bison flex patch perl tar xz svn xsltproc sudo; do need "$tool"; done
+
+mkdir -p "$WORK" "$CACHE" "$WORK/kernel-build"
+"$ROOT/lfs/fetch-sources.sh"
+
+if [[ ! -s "$CACHE/linux-$KERNEL_VERSION.tar.xz" ]]; then
+  wget --https-only --timeout=45 --tries=5 --retry-connrefused \
+    -O "$CACHE/linux-$KERNEL_VERSION.tar.xz.part" \
+    "https://cdn.kernel.org/pub/linux/kernel/v7.x/linux-$KERNEL_VERSION.tar.xz"
+  mv "$CACHE/linux-$KERNEL_VERSION.tar.xz.part" "$CACHE/linux-$KERNEL_VERSION.tar.xz"
+fi
+if [[ ! -d "$KERNEL_SRC" ]]; then tar -C "$WORK" -xf "$CACHE/linux-$KERNEL_VERSION.tar.xz"; fi
+
+make -C "$KERNEL_SRC" O="$WORK/kernel-build" x86_64_defconfig
+"$KERNEL_SRC/scripts/config" --file "$WORK/kernel-build/.config" \
+  --enable BLK_DEV_LOOP --enable ISO9660_FS --enable EXT4_FS \
+  --enable SCSI --enable BLK_DEV_SR --enable SCSI_CDROM \
+  --enable DEVTMPFS --enable DEVTMPFS_MOUNT --enable PROC_FS \
+  --enable SYSFS --enable TMPFS --enable VIRTIO --enable VIRTIO_PCI \
+  --enable VIRTIO_BLK --enable VIRTIO_NET --enable ATA --enable SATA_AHCI \
+  --enable BLK_DEV_SD --enable BINFMT_ELF --enable SERIAL_8250 \
+  --enable SERIAL_8250_CONSOLE --disable DEBUG_INFO --disable DEBUG_INFO_DWARF5 \
+  --disable LOCALVERSION_AUTO
+make -C "$KERNEL_SRC" O="$WORK/kernel-build" olddefconfig
+cp "$WORK/kernel-build/.config" "$KERNEL_CONFIG"
+
+if [[ ! -d "$JHALFS_SRC/.git" ]]; then
+  rm -rf "$JHALFS_SRC"
+  git clone --depth 1 https://git.linuxfromscratch.org/jhalfs.git "$JHALFS_SRC"
+fi
+if [[ ! -x "$JHALFS_VENV/bin/jhalfs" ]]; then
+  python3 -m venv "$JHALFS_VENV"
+  "$JHALFS_VENV/bin/pip" install --upgrade pip 'setuptools<81' wheel
+  "$JHALFS_VENV/bin/pip" install -e "$JHALFS_SRC"
+fi
+
+mkdir -p "$HOME/.jhalfs"
+cat > "$HOME/.jhalfs/config" <<EOF
+CONFIG_BOOK_LFS_SYSD=y
+CONFIG_BRANCH=y
+CONFIG_BRANCH_ID="13.1-systemd"
+CONFIG_BUILDDIR="$LFS"
+CONFIG_GETPKG=y
+CONFIG_SRC_ARCHIVE="$CACHE"
+CONFIG_RUNMAKE=y
+CONFIG_CLEAN=y
+CONFIG_CONFIG_TESTS=n
+CONFIG_PKGMNGT=n
+CONFIG_HAVE_FSTAB=y
+CONFIG_FSTAB="$ROOT/rootfs/etc/fstab"
+CONFIG_CONFIG_BUILD_KERNEL=y
+CONFIG_CONFIG="$KERNEL_CONFIG"
+CONFIG_NO_PROGRESS_BAR=y
+CONFIG_REPORT=y
+CONFIG_DEL_LA_FILES=y
+CONFIG_TIMEZONE="Etc/UTC"
+CONFIG_LANG="en_US.UTF-8"
+CONFIG_HOSTNAME="BlueHat"
+CONFIG_PAGE_A4=y
+EOF
+
+echo "[BlueHat] Building LFS 13.1-systemd with jhalfs"
+export MAKEFLAGS="-j$JOBS"
+export SRC_ARCHIVE="$CACHE"
+printf 'yes\n' | "$JHALFS_VENV/bin/jhalfs"
+
+test -x "$LFS/sbin/init"
+test -x "$LFS/usr/bin/g++"
+if [[ ! -x "$LFS/usr/sbin/grub-install" && ! -x "$LFS/usr/bin/grub-install" ]]; then
+  echo "[BlueHat] GRUB installer missing from the LFS root" >&2
+  exit 1
+fi
+KERNEL="$(find "$LFS/boot" -maxdepth 1 -type f -name 'vmlinuz*' -print -quit)"
+if [[ -z "$KERNEL" ]]; then
+  echo "[BlueHat] LFS kernel image missing from /boot" >&2
+  find "$LFS/boot" -maxdepth 2 -type f -print >&2 || true
+  exit 1
+fi
+echo "[BlueHat] LFS base system completed."

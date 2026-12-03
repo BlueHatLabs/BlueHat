@@ -1,43 +1,40 @@
-# BlueHat LFS migration
+# BlueHat Linux From Scratch build
 
-BlueHat is being migrated to a package-manager-free Linux From Scratch system.
-The target root filesystem must not contain APK, APT, dpkg, or another binary
-package manager. Ubuntu packages are permitted only on the GitHub Actions host
-to provide build tools.
+BlueHat's target userspace is Linux From Scratch 13.1-systemd. The target root
+filesystem is built from the official LFS book instructions using jhalfs.
+Package management is intentionally disabled: the installed system contains
+no APK, APT, dpkg, or other package manager. Ubuntu APT is used only on the
+temporary GitHub Actions build host to install compiler and image-building
+tools.
 
-## Base system
+## Build pipeline
 
-The migration targets the current stable systemd LFS book (13.1-systemd).
-The base system is built from the book's source archives and checksum manifest.
-No Alpine minirootfs or Alpine repository is part of the target.
+1. Download the official LFS 13.1-systemd source list and checksum manifest.
+2. Cache and verify the source archives.
+3. Generate an x86_64 kernel configuration with ISO9660, loop, and ext4 support.
+4. Run jhalfs against the stable 13.1-systemd LFS book with package management
+   disabled and build the kernel.
+5. Add BlueHat branding and the native C++ console banner to the LFS root.
+6. Create an ext4 root image, a BusyBox initramfs, and a bootable GRUB ISO.
+7. Boot the ISO under QEMU and require a login/system boot marker.
 
-## Desktop and installer preservation
+## Run locally
 
-The existing BlueHat desktop and native installer are part of the migration
-acceptance criteria, not optional replacements:
+Use a supported Ubuntu host with the packages listed in
+.github/workflows/build-iso.yml:
 
-- Xorg
-- Openbox
-- Tint2
-- PCManFM
-- XTerm
-- FLTK and the existing `src/bluehat-installer.cpp`
-- BlueHat session scripts, artwork, and installer flow
+    JOBS=2 ./build.sh
 
-These desktop components are BLFS-level source builds and must be added after
-the base LFS system. The installer must be rebuilt against the libraries in the
-new root filesystem.
+The build requires substantial disk space and several hours. Source archives
+are cached under .cache/lfs/sources; the LFS build tree is placed at /mnt/lfs;
+the ISO is written to dist/bluehat-x86_64.iso.
 
-## Source cache
+## Desktop migration status
 
-Run `./lfs/fetch-sources.sh` to fetch the official LFS source list and checksum
-manifest and populate `.cache/lfs/sources`. The script verifies every source
-archive against the official MD5 manifest and keeps the cache between CI runs.
-
-## Build status
-
-This directory is the source/bootstrap foundation for the migration. It does
-not yet produce a bootable BlueHat ISO. The existing Alpine build has not been
-replaced until the complete LFS + BLFS desktop build, installer integration,
-image generation, and boot tests are implemented. Do not publish a build from
-the legacy Alpine workflow as an LFS image.
+The current graphical desktop and FLTK installer sources remain in src/ and
+rootfs/ as migration inputs. They are not yet integrated into the LFS image:
+Xorg, Mesa, the input/video drivers, FLTK, Openbox, Tint2, PCManFM, and their
+BLFS dependency chain still need to be built from source and boot-tested.
+The present ISO pipeline therefore validates the LFS base/live boot, not the
+finished graphical BlueHat desktop. Do not describe this stage as a completed
+desktop migration.

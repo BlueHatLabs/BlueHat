@@ -1,8 +1,0 @@
-#!/bin/ash
-mount -t proc proc /proc 2>/dev/null
-mount -t sysfs sysfs /sys 2>/dev/null
-mount -t devtmpfs devtmpfs /dev 2>/dev/null
-mount -t tmpfs -o mode=0755,nosuid,nodev tmpfs /run 2>/dev/null
-mount -t tmpfs -o mode=1777,nosuid,nodev tmpfs /tmp 2>/dev/null
-hostname BlueHat
-[ -x /sbin/mdev ] && { echo /sbin/mdev > /proc/sys/kernel/hotplug 2>/dev/null; mdev -s; }
