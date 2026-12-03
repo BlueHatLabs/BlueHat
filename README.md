@@ -18,7 +18,7 @@ mounts it read-only and creates a temporary writable overlay. The installer
 copies that mounted root into an ext4 installation target, so the ISO does
 not carry a second copy of the root filesystem.
 
-The GitHub Actions build enforces a strict 400 MiB ISO ceiling and reports the
+The GitHub Actions build enforces a strict 400 MB ISO ceiling and reports the
 measured size. A build that exceeds the limit is rejected rather than
 published.
 
