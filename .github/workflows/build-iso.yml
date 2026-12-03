@@ -8,6 +8,7 @@ on:
       - "config/**"
       - "rootfs/**"
       - "scripts/**"
+      - "src/**"
       - ".github/workflows/build-iso.yml"
   workflow_dispatch:
 
