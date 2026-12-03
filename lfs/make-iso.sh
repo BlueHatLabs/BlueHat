@@ -32,7 +32,6 @@ sudo tee "$LFS/etc/issue" >/dev/null <<'EOF'
  BlueHat Linux - Linux From Scratch 13.1
 EOF
 sudo tee "$LFS/etc/fstab" >/dev/null <<'EOF'
-LABEL=BLUEHAT / ext4 defaults 1 1
 proc /proc proc nosuid,noexec,nodev 0 0
 sysfs /sys sysfs nosuid,noexec,nodev 0 0
 devpts /dev/pts devpts gid=5,mode=620 0 0
