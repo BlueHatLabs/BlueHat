@@ -1,13 +1,15 @@
 #!/usr/bin/env bash
 set -Eeuo pipefail
-ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
+ROOT="$(cd "$(dirname "$0")/.." && pwd)"
 LFS=/mnt/lfs
 WORK="$ROOT/.build"
 DIST="$ROOT/dist"
 INITRD="$WORK/initramfs"
 ISO_ROOT="$WORK/iso"
+JOBS="\${JOBS:-2}"
+MAX_ISO_BYTES=$((400 * 1024 * 1024))
 
-for tool in busybox grub-mkrescue xorriso mke2fs truncate cpio gzip; do
+for tool in busybox grub-mkrescue xorriso mksquashfs mke2fs cpio gzip; do
   command -v "$tool" >/dev/null 2>&1 || {
     echo "[BlueHat] Missing host tool: $tool" >&2
     exit 1
@@ -16,13 +18,6 @@ done
 
 sudo mkdir -p "$LFS/usr/share/bluehat" "$LFS/usr/bin" "$LFS/root" "$LFS/opt/bluehat"
 sudo install -m 0644 "$ROOT/blUE.png" "$LFS/usr/share/bluehat/blUE.png"
-sudo install -m 0644 "$ROOT/src/bluehat-ui.cpp" "$LFS/tmp/bluehat-ui.cpp"
-sudo chroot "$LFS" /usr/bin/g++ -std=c++17 -Os -pipe -static -s /tmp/bluehat-ui.cpp -o /usr/bin/bluehat-ui
-sudo rm -f "$LFS/tmp/bluehat-ui.cpp"
-sudo chmod 0755 "$LFS/usr/bin/bluehat-ui"
-printf 'root:bluehat\n' | sudo chroot "$LFS" /usr/sbin/chpasswd
-
-sudo ln -sfn /cdrom/opt/bluehat/rootfs.tar.gz "$LFS/opt/bluehat/rootfs.tar.gz"
 sudo tee "$LFS/etc/hostname" >/dev/null <<'EOF'
 BlueHat
 EOF
@@ -35,22 +30,6 @@ sudo tee "$LFS/etc/issue" >/dev/null <<'EOF'
  |____/|_|\__,_|\___|_| |_|\__,_|\__|
 
  BlueHat Linux - Linux From Scratch 13.1
-Live login: root / bluehat
-EOF
-sudo tee "$LFS/root/.bash_profile" >/dev/null <<'EOF'
-if [ -f "$HOME/.bashrc" ]; then . "$HOME/.bashrc"; fi
-EOF
-sudo tee "$LFS/root/.bashrc" >/dev/null <<'EOF'
-case $- in
-  *i*)
-    clear 2>/dev/null || true
-    bluehat-ui banner
-    printf '\nWelcome to BlueHat Linux.\n'
-    printf 'Base system: Linux From Scratch 13.1-systemd\n'
-    if [ -x /usr/bin/startx ] && [ -x /usr/bin/bluehat-session ] && [ -z "${DISPLAY:-}" ] && tty -s; then exec startx /usr/bin/bluehat-session -- :0 vt1; fi
-    printf 'Desktop and graphical installer migration is in progress.\n\n'
-    ;;
-esac
 EOF
 sudo tee "$LFS/etc/fstab" >/dev/null <<'EOF'
 LABEL=BLUEHAT / ext4 defaults 1 1
@@ -64,24 +43,9 @@ EOF
 KERNEL="$(find "$LFS/boot" -maxdepth 1 -type f -name 'vmlinuz*' -print -quit)"
 [[ -n "$KERNEL" ]] || { echo "[BlueHat] No kernel found in $LFS/boot" >&2; exit 1; }
 sudo ln -sfn "$(basename "$KERNEL")" "$LFS/boot/vmlinuz"
-ROOTFS_BYTES="$(sudo du -sb "$LFS" | awk '{print $1}')"
-ROOTFS_MIB=$(( (ROOTFS_BYTES * 115 / 100 / 1048576) + 512 ))
-mkdir -p "$DIST" "$WORK"
-ROOTFS_IMAGE="$WORK/bluehat-rootfs.img"
-ROOTFS_ARCHIVE="$WORK/bluehat-rootfs.tar.gz"
-rm -f "$ROOTFS_IMAGE" "$ROOTFS_ARCHIVE"
-sudo tar --numeric-owner --xattrs --acls --one-file-system \
-  --exclude='./dev/*' --exclude='./proc/*' --exclude='./sys/*' \
-  --exclude='./run/*' --exclude='./tmp/*' --exclude='./mnt/*' \
-  --exclude='./media/*' --exclude='./lost+found' \
-  --exclude='./opt/bluehat/rootfs.tar.gz' \
-  -czf "$ROOTFS_ARCHIVE" -C "$LFS" .
-test -s "$ROOTFS_ARCHIVE"
-truncate -s "${ROOTFS_MIB}M" "$ROOTFS_IMAGE"
-sudo mke2fs -q -F -t ext4 -L BLUEHAT -d "$LFS" "$ROOTFS_IMAGE"
 
 rm -rf "$INITRD" "$ISO_ROOT"
-mkdir -p "$INITRD"/{bin,dev,proc,sys,run,cdrom,newroot} "$ISO_ROOT/boot/grub"
+mkdir -p "$INITRD"/{bin,dev,proc,sys,run,cdrom,lower,rw,newroot} "$ISO_ROOT/boot/grub"
 cp "$(command -v busybox)" "$INITRD/bin/busybox"
 chmod 0755 "$INITRD/bin/busybox"
 for app in sh mount umount mkdir sleep mdev losetup switch_root echo mknod; do
@@ -91,12 +55,12 @@ done
 cat > "$INITRD/init" <<'EOF'
 #!/bin/sh
 export PATH=/bin
+echo "[BlueHat] Starting compressed live system"
 mount -t devtmpfs devtmpfs /dev
 mount -t proc proc /proc
 mount -t sysfs sysfs /sys
 mdev -s
 mknod -m 0600 /dev/loop0 b 7 0
-echo "[BlueHat] Waiting for installation media"
 i=0
 while [ ! -b /dev/sr0 ] && [ "$i" -lt 30 ]; do
   sleep 1
@@ -108,9 +72,14 @@ if [ ! -b /dev/sr0 ]; then
   exec sh
 fi
 mount -t iso9660 -o ro /dev/sr0 /cdrom || exec sh
-losetup /dev/loop0 /cdrom/boot/bluehat-rootfs.img || exec sh
-mount -t ext4 /dev/loop0 /newroot || exec sh
-mkdir -p /newroot/cdrom /newroot/dev /newroot/proc /newroot/sys /newroot/run
+losetup /dev/loop0 /cdrom/boot/bluehat-rootfs.squashfs || exec sh
+mount -t squashfs -o ro /dev/loop0 /lower || exec sh
+mount -t tmpfs tmpfs /rw || exec sh
+mkdir -p /rw/upper /rw/work
+mount -t overlay overlay -o lowerdir=/lower,upperdir=/rw/upper,workdir=/rw/work /newroot || exec sh
+mkdir -p /newroot/var/lib/bluehat/live-root /newroot/var/lib/bluehat/live-rw
+mount -o move /lower /newroot/var/lib/bluehat/live-root
+mount -o move /rw /newroot/var/lib/bluehat/live-rw
 mount -o move /cdrom /newroot/cdrom
 mount -o move /dev /newroot/dev
 mount -o move /proc /newroot/proc
@@ -125,12 +94,14 @@ chmod 0755 "$INITRD/init"
   find . -print0 | cpio --null -o --format=newc --owner=0:0 2>/dev/null | gzip -9
 ) > "$ISO_ROOT/boot/bluehat-initramfs.cpio.gz"
 cp "$KERNEL" "$ISO_ROOT/boot/vmlinuz"
-cp "$ROOTFS_IMAGE" "$ISO_ROOT/boot/bluehat-rootfs.img"
-cp "$ROOTFS_ARCHIVE" "$ISO_ROOT/opt/bluehat/rootfs.tar.gz"
+echo "[BlueHat] Compressing the root filesystem once with SquashFS/XZ"
+sudo mksquashfs "$LFS" "$ISO_ROOT/boot/bluehat-rootfs.squashfs" \
+  -comp xz -Xdict-size 100% -b 1M -noappend -all-root -no-xattrs -no-progress -processors "$JOBS"
+
 cat > "$ISO_ROOT/boot/grub/grub.cfg" <<'EOF'
 set timeout=5
 set default=0
-menuentry "BlueHat Linux (LFS Live)" {
+menuentry "BlueHat Linux" {
     linux /boot/vmlinuz console=tty0 console=ttyS0,115200n8 systemd.show_status=true
     initrd /boot/bluehat-initramfs.cpio.gz
 }
@@ -140,11 +111,16 @@ menuentry "BlueHat Linux (safe graphics)" {
 }
 EOF
 
+mkdir -p "$DIST"
 grub-mkrescue -o "$DIST/bluehat-x86_64.iso" "$ISO_ROOT" >/dev/null
 chmod 0644 "$DIST/bluehat-x86_64.iso"
-rm -rf "$ROOTFS_IMAGE" "$ROOTFS_ARCHIVE" "$ISO_ROOT" "$INITRD"
-echo "[BlueHat] ISO created: $DIST/bluehat-x86_64.iso"
-echo "[BlueHat] ISO size: $(stat -c '%s' "$DIST/bluehat-x86_64.iso") bytes"
+ISO_BYTES="$(stat -c '%s' "$DIST/bluehat-x86_64.iso")"
+echo "[BlueHat] ISO size: $((ISO_BYTES / 1024 / 1024)) MiB"
+if [[ "$ISO_BYTES" -gt "$MAX_ISO_BYTES" ]]; then
+  echo "[BlueHat] ISO exceeds the strict 400 MiB target." >&2
+  exit 1
+fi
+rm -rf "$ISO_ROOT" "$INITRD"
 
 if command -v qemu-system-x86_64 >/dev/null 2>&1; then
   echo "[BlueHat] Running QEMU boot smoke test"
@@ -159,7 +135,7 @@ if command -v qemu-system-x86_64 >/dev/null 2>&1; then
     echo "[BlueHat] QEMU exited unexpectedly: $status" >&2
     exit 1
   fi
-  grep -Eqi 'login:|BlueHat Linux|Reached target.*Multi-User' "$WORK/qemu-boot.log" || {
+  grep -Eqi 'Starting compressed live system|BlueHat Linux|Reached target.*Multi-User' "$WORK/qemu-boot.log" || {
     echo "[BlueHat] Boot marker not found in QEMU log" >&2
     exit 1
   }
