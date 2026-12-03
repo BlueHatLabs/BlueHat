@@ -61,16 +61,26 @@ mount -t sysfs sysfs /sys
 mdev -s
 mknod -m 0600 /dev/loop0 b 7 0
 i=0
-while [ ! -b /dev/sr0 ] && [ "$i" -lt 30 ]; do
-  sleep 1
-  i=$((i + 1))
+mounted=0
+while [ "$i" -lt 45 ] && [ "$mounted" -eq 0 ]; do
   mdev -s
+  for dev in /dev/sr0 /dev/sd[a-z] /dev/sd[a-z][0-9] /dev/nvme*n1 /dev/nvme*n1p* /dev/mmcblk*; do
+    [ -b "$dev" ] || continue
+    if mount -t iso9660 -o ro "$dev" /cdrom 2>/dev/null; then
+      if [ -s /cdrom/boot/bluehat-rootfs.squashfs ]; then
+        mounted=1
+        break
+      fi
+      umount /cdrom
+    fi
+  done
+  [ "$mounted" -eq 1 ] || sleep 1
+  i=$((i + 1))
 done
-if [ ! -b /dev/sr0 ]; then
-  echo "[BlueHat] CD-ROM device /dev/sr0 not found"
+if [ "$mounted" -ne 1 ]; then
+  echo "[BlueHat] Boot ISO filesystem was not found on optical or USB media"
   exec sh
 fi
-mount -t iso9660 -o ro /dev/sr0 /cdrom || exec sh
 losetup /dev/loop0 /cdrom/boot/bluehat-rootfs.squashfs || exec sh
 mount -t squashfs -o ro /dev/loop0 /lower || exec sh
 mount -t tmpfs tmpfs /rw || exec sh
