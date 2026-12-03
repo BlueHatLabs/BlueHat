@@ -10,7 +10,7 @@ make REV=systemd Config.in
 
 wanted=(twm mesa xorg-server fltk openbox xterm xinit dosfstools gtk3 libexif vala imlib2 cairo pango startup-notification cmake llvm libpng libjpeg-turbo freetype fontconfig)
 {
-  printf '%s\n' 'optDependency=1' 'MAIL_SERVER=sendmail' 'SUDO=n' 'LANGUAGE=en_US.UTF-8' 'WRAP_INSTALL=n' 'DEL_LA_FILES=y' 'STATS=n'
+  printf '%s\n' 'optDependency=2' 'MAIL_SERVER=sendmail' 'SUDO=n' 'LANGUAGE=en_US.UTF-8' 'WRAP_INSTALL=n' 'DEL_LA_FILES=y' 'STATS=n'
   for package in "${wanted[@]}"; do
     symbol="$(awk -v wanted="$package" '$1 == "config" && $2 ~ /^CONFIG_/ { name=substr($2,8); if (tolower(name) == tolower(wanted)) { print name; exit } }' Config.in)"
     if [[ -z "$symbol" ]]; then
