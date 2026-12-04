@@ -7,6 +7,9 @@ JOBS="${JOBS:-$(nproc)}"
 KERNEL_VERSION=7.1.8
 JHALFS_SRC="$WORK/jhalfs"
 JHALFS_VENV="$WORK/jhalfs-venv"
+BOOKS="$WORK/books"
+LFS_BOOK="$BOOKS/lfs-13.1"
+BLFS_BOOK="$BOOKS/blfs-13.1"
 KERNEL_SRC="$WORK/linux-$KERNEL_VERSION"
 KERNEL_CONFIG="$WORK/kernel-$KERNEL_VERSION.config"
 CACHE="${LFS_SOURCE_CACHE:-$ROOT/.cache/lfs/sources}"
@@ -19,7 +22,7 @@ need() {
 }
 for tool in git python3 wget make gcc g++ bison flex patch perl tar xz svn xsltproc sudo; do need "$tool"; done
 
-mkdir -p "$WORK" "$CACHE" "$WORK/kernel-build"
+mkdir -p "$WORK" "$CACHE" "$WORK/kernel-build" "$BOOKS"
 sudo mkdir -p "$LFS"
 sudo chown "$(id -u):$(id -g)" "$LFS"
 "$ROOT/lfs/fetch-sources.sh"
@@ -62,13 +65,68 @@ if [[ ! -x "$JHALFS_VENV/bin/jhalfs" ]]; then
   "$JHALFS_VENV/bin/pip" install -e "$JHALFS_SRC"
 fi
 
+if [[ ! -s "$LFS_BOOK/index.xml" ]]; then
+  rm -rf "$LFS_BOOK"
+  git clone --depth 1 --branch 13.1 https://github.com/lfs-book/lfs.git "$LFS_BOOK"
+fi
+if [[ ! -s "$BLFS_BOOK/index.xml" ]]; then
+  rm -rf "$BLFS_BOOK"
+  git clone --depth 1 --branch 13.1 https://github.com/lfs-book/blfs.git "$BLFS_BOOK"
+fi
+
+python3 - "$JHALFS_SRC/jhalfs/jhalfs.sh" <<'PY'
+from pathlib import Path
+import sys
+
+path = Path(sys.argv[1])
+source = path.read_text()
+old = '''  elif [[ "${BLFS_WORKING_COPY}" = "y" ]] ; then
+    if [[ ! -d "$BLFS_WC_LOCATION/postlfs" ]] ; then
+      echo " BLFS tools: This is not a working copy: $BLFS_WC_LOCATION."
+      exit 2
+    fi
+    BLFS_TREE=$(cd "$BLFS_WC_LOCATION"; svn info | grep '^URL' | sed 's@.*BLFS/@@')
+    BLFS_BRANCH_ID=$(echo "$BLFS_TREE" | sed -e 's@trunk/BOOK@development@' \\
+                                             -e 's@branches/@branch-@' \\
+                                             -e 's@tags/@@' \\
+                                             -e 's@/BOOK@@')
+'''
+new = '''  elif [[ "${BLFS_WORKING_COPY}" = "y" ]] ; then
+    if [[ ! -d "$BLFS_WC_LOCATION/postlfs" || ! -s "$BLFS_WC_LOCATION/index.xml" ]] ; then
+      echo " BLFS tools: This is not a valid BLFS book tree: $BLFS_WC_LOCATION."
+      exit 2
+    fi
+    if [[ -d "$BLFS_WC_LOCATION/.git" ]]; then
+      BLFS_BRANCH_ID=$(git -C "$BLFS_WC_LOCATION" branch --show-current)
+      [[ -n "$BLFS_BRANCH_ID" ]] || BLFS_BRANCH_ID="13.1"
+      BLFS_TREE="tags/$BLFS_BRANCH_ID/BOOK"
+    else
+      BLFS_TREE=$(cd "$BLFS_WC_LOCATION"; svn info | grep '^URL' | sed 's@.*BLFS/@@')
+      BLFS_BRANCH_ID=$(echo "$BLFS_TREE" | sed -e 's@trunk/BOOK@development@' \\
+                                               -e 's@branches/@branch-@' \\
+                                               -e 's@tags/@@' \\
+                                               -e 's@/BOOK@@')
+    fi
+'''
+if old not in source:
+    raise SystemExit("Could not locate jhalfs BLFS working-copy block; refusing unsafe patch")
+source = source.replace(old, new, 1)
+needle = 'load_file configuration "Loading config params from <configuration>"\n'
+if needle not in source:
+    raise SystemExit("Could not locate jhalfs configuration load point")
+source = source.replace(needle, needle + '\n# BlueHat builds use the stable book sources and do not use jhalfs optimization prompts.\nOPTIMIZE=${OPTIMIZE:-0}\n', 1)
+path.write_text(source)
+PY
+
+
 mkdir -p "$HOME/.jhalfs"
 cat > "$HOME/.jhalfs/config" <<EOF
 CONFIG_BOOK_LFS_SYSD=y
 CONFIG_PROGNAME="lfs"
 CONFIG_INITSYS="systemd"
 CONFIG_RUN_ME="./jhalfs run"
-CONFIG_BRANCH=y
+CONFIG_WORKING_COPY=y
+CONFIG_BOOK="$LFS_BOOK"
 CONFIG_SCRIPT_ROOT="jhalfs"
 CONFIG_JHALFSDIR="$LFS/jhalfs"
 CONFIG_LOGDIRBASE="logs"
@@ -85,7 +143,6 @@ CONFIG_TRACKING_DIR="$LFS/var/lib/jhalfs/BLFS"
 CONFIG_LUSER="lfs"
 CONFIG_LGROUP="lfs"
 CONFIG_LHOME="/home"
-CONFIG_BRANCH_ID="13.1"
 CONFIG_BUILDDIR="$LFS"
 CONFIG_GETPKG=y
 CONFIG_SRC_ARCHIVE="$CACHE"
@@ -106,8 +163,8 @@ CONFIG_DEP_SUDO=y
 CONFIG_DEP_WGET=y
 CONFIG_DEP_GPM=n
 CONFIG_DEP_SVN=n
-CONFIG_BLFS_BRANCH=y
-CONFIG_BLFS_BRANCH_ID="13.1"
+CONFIG_BLFS_WORKING_COPY=y
+CONFIG_BLFS_WC_LOCATION="$BLFS_BOOK"
 CONFIG_BLFS_ROOT="/blfs_root"
 CONFIG_NO_PROGRESS_BAR=y
 CONFIG_REPORT=y
@@ -118,12 +175,12 @@ CONFIG_HOSTNAME="BlueHat"
 CONFIG_PAGE_A4=y
 EOF
 
-echo "[BlueHat] Building LFS 13.1-systemd with jhalfs"
+echo "[BlueHat] Building LFS 13.1-systemd from the official Git book trees"
 export MAKEFLAGS="-j$JOBS"
 export SRC_ARCHIVE="$CACHE"
 export PROGNAME=lfs
 export INITSYS=systemd
-yes yes | "$JHALFS_VENV/bin/jhalfs"
+printf 'yes\\nyes\\n' | "$JHALFS_VENV/bin/jhalfs"
 
 test -x "$LFS/sbin/init"
 test -x "$LFS/usr/bin/g++"
